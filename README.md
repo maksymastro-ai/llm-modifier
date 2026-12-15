@@ -1,109 +1,122 @@
-<p align="center"><img src="packaging/icon.png" width="120" alt="LLM Modifier logo"></p>
+<p align="center"><img src="packaging/icon.png" width="96" alt="LLM Modifier logo"></p>
 
 <h1 align="center">LLM Modifier</h1>
-<p align="center"><b>Make your own AI. So easy a 5-year-old can do it.</b><br>
-Open any <code>.gguf</code> language model → give it a name and personality → teach it new things → chat with it → save it.<br>
-Windows · macOS · Linux · 100% local · free &amp; open source</p>
-
-<p align="center"><img src="docs/screenshot-pick.png" width="820" alt="LLM Modifier start screen"></p>
-
----
-
-## ✨ What can it do?
-
-| For everyone 🧒 | For ML engineers 🔬 (flip on **Expert mode**) |
-|---|---|
-| 🧠 **Pick a brain:** drag in a `.gguf` file or download a free starter brain with one click | 🧾 **Metadata editor:** edit, add or remove any GGUF key |
-| 🎨 **Make it yours:** name it, pick a personality (pirate, teacher, robot, wizard… or write your own) | 🧮 **Tensor explorer:** every tensor's shape, quant type, stats and histogram |
-| 🎢 **Creativity dial:** from calm 🐢 to wild 🎉 | 🔪 **Weight surgery:** scale / add / noise / prune / clamp / zero tensors by glob pattern |
-| 📚 **Teach it:** write flash cards (“When I say… you say…”) or drop in a `.txt`, `.csv` or `.jsonl` file | ✂️ **Layer removal:** drop transformer blocks (renumbering + metadata handled) |
-| 💬 **Talk to it** right inside the app | 🧪 **Brain blender:** linearly merge two models of the same architecture |
-| 🎁 **Save & share** a single file that works in LM Studio, Ollama and llama.cpp | 🧩 **Chat-template editor** + LoRA hyper-parameters (lr, rank, epochs, max length) |
-
-Every change creates a **new file** in `~/LLM Modifier/my-ais/`, so the original brain is never touched and you can always go back.
-
 <p align="center">
-<img src="docs/screenshot-style.png" width="410" alt="Make it yours">
-<img src="docs/screenshot-teach.png" width="410" alt="Teach it">
-<img src="docs/screenshot-training.png" width="410" alt="Training">
-<img src="docs/screenshot-lab.png" width="410" alt="Expert lab">
+Open a <code>.gguf</code> language model, give it a name and a personality, teach it new things, chat with it and save it.<br>
+Windows, macOS and Linux. Runs locally. Free and open source (MIT).
 </p>
 
-## 🚀 Get it
+<p align="center"><img src="docs/screenshot-pick.png" width="860" alt="LLM Modifier: choose a model"></p>
 
-### Option 1: download the app (easiest)
-Go to [**Releases**](https://github.com/maksymastro-ai/llm-modifier/releases) and download the file for your computer:
+## Why
 
-| Computer | File | How to open |
+Customising a language model usually means Python scripts, conversion tools and a lot of reading. LLM Modifier puts the common tasks behind a five-step interface that anyone can follow, including children. A separate **Advanced mode** exposes the low-level tools for ML engineers.
+
+## Features
+
+**Five steps for everyone**
+
+1. **Choose a model.** Drop in a `.gguf` file, or download a starter model (SmolLM2, Qwen2.5, Llama 3.2) with one click.
+2. **Personalize.** Rename it, pick a personality (pirate captain, teacher, robot, storyteller…) or write your own, and set how careful or adventurous its answers are.
+3. **Teach.** Write example questions and answers, or use a `.txt`, `.csv` or `.jsonl` file. Choose a short, normal or long study time.
+4. **Chat.** Talk to the model inside the app.
+5. **Save and share.** Export one file that works in LM Studio, Ollama and llama.cpp.
+
+**Advanced mode (Model lab)**
+
+- Metadata editor: edit, add or remove any GGUF key
+- Tensor browser with shape, quantization type, statistics and histogram
+- Weight operations by glob pattern: multiply, add, noise, prune, clamp, zero
+- Layer removal with automatic renumbering
+- Linear merge of two models with the same architecture
+- Chat template editor, plus training hyperparameters (learning rate, LoRA rank, epochs, sequence length)
+
+Every change is written to a **new file** in `~/LLM Modifier/my-models/`. The original model is never modified.
+
+<p align="center">
+<img src="docs/screenshot-style.png" width="425" alt="Personalize">
+<img src="docs/screenshot-teach.png" width="425" alt="Teach">
+<img src="docs/screenshot-training.png" width="425" alt="Training in progress">
+<img src="docs/screenshot-lab.png" width="425" alt="Model lab">
+</p>
+
+## Install
+
+### Download the app
+
+Get the latest build from [Releases](https://github.com/maksymastro-ai/llm-modifier/releases):
+
+| System | File | Notes |
 |---|---|---|
-| Windows 10/11 | `LLM-Modifier-Windows-x64.zip` | Unzip → double-click **LLM Modifier.exe**. If SmartScreen appears: *More info → Run anyway*. |
-| Mac (M1/M2/M3/M4) | `LLM-Modifier-macOS-AppleSilicon.zip` | Unzip → drag to Applications → **right-click → Open** the first time (the app isn't signed by Apple yet). |
-| Linux | `LLM-Modifier-Linux-x64.tar.gz` | `tar xzf …` → run `./LLM Modifier/LLM Modifier` |
+| Windows 10/11 | `LLM-Modifier-Windows-x64.zip` | Unzip and run `LLM Modifier.exe`. If SmartScreen warns you, choose *More info → Run anyway*. |
+| macOS (Apple Silicon) | `LLM-Modifier-macOS-AppleSilicon.zip` | Unzip and move to Applications. The app isn't notarized yet, so right-click it and choose *Open* the first time. |
+| Linux x64 | `LLM-Modifier-Linux-x64.tar.gz` | Extract and run `LLM Modifier/LLM Modifier`. |
 
-### Option 2: run from source
-You need [Python 3.10+](https://www.python.org/downloads/). Then:
+### Run from source
 
-- **Windows:** double-click `run.bat`
-- **Mac:** double-click `Start LLM Modifier.command`
-- **Linux:** `./run.sh`
+Requires [Python 3.10+](https://www.python.org/downloads/).
 
-The first start installs everything into a local `.venv` folder (a few minutes, once).
+- Windows: double-click `run.bat`
+- macOS: double-click `Start LLM Modifier.command`
+- Linux: run `./run.sh`
 
-Or by hand:
+The first launch creates a `.venv` folder and installs the dependencies. This takes a few minutes, once.
+
+Manual setup:
 
 ```bash
 pip install -r requirements.txt
 ```
 
 ```bash
-python -m llm_modifier            # opens a desktop window
+python -m llm_modifier            # desktop window
 ```
 
 ```bash
-python -m llm_modifier --browser  # or use your web browser instead
+python -m llm_modifier --browser  # use your web browser instead
 ```
 
-## 🧒 The 5-step guide (read this to your kid)
+### Which model should I start with?
 
-1. **Pick a brain 🧠.** Click *Get it* on **SmolLM2** (small and fast) or drop in a `.gguf` file.
-2. **Make it yours 🎨.** Type a name, tap a personality card, slide the creativity dial, press **✨ Make the magic!**
-3. **Teach it 📚.** Fill in flash cards like *“What is your name?” → “I'm Captain Sparkles!”*, choose *Good night's sleep*, press **🎓 Start learning!**
-4. **Talk to it 💬.** Ask it anything.
-5. **Save & share 🎁.** Press *Save a copy* to put your AI anywhere you like.
+Models under 1B parameters (SmolLM2-360M, Qwen2.5-0.5B) train in minutes on an ordinary laptop. Larger models give better answers but need much more memory for training (roughly 4–5× the file size in RAM) or an NVIDIA or Apple Silicon GPU.
 
-> 💡 **Which brain should I use?** Small brains (under 1B parameters, e.g. SmolLM2-360M, Qwen2.5-0.5B) teach in minutes on a normal laptop. Bigger brains are smarter but need lots of memory (roughly 4–5× the file size in RAM for teaching) or an NVIDIA / Apple Silicon GPU.
+## How it works
 
-## 🔬 How it works (for the grown-ups)
+The app is a small Python program: a local HTTP server (standard library only) and a plain HTML/CSS/JS interface shown in a native window through [pywebview](https://pywebview.flowrl.com/), with your browser as a fallback. The API listens on `127.0.0.1` only and requires a random per-launch token.
 
-LLM Modifier is a small Python app: a local HTTP server (stdlib only) plus a plain HTML/JS UI shown in a native window through [pywebview](https://pywebview.flowrl.com/) (or your browser as a fallback). The API is bound to `127.0.0.1` and protected by a per-launch random token.
+**Reading and writing GGUF.** Uses [`gguf-py`](https://github.com/ggml-org/llama.cpp/tree/master/gguf-py) from llama.cpp. Tensors that aren't changed are copied byte for byte. Changed tensors are de-quantized to float32, edited, and re-packed in their original type when gguf-py supports it (F32, F16, BF16, Q8_0, Q4_0/1, Q5_0/1). Types gguf-py can only read (K-quants, IQ-quants) are re-packed as Q8_0.
 
-* **GGUF I/O:** uses [`gguf-py`](https://github.com/ggml-org/llama.cpp/tree/master/gguf-py) from llama.cpp. Untouched tensors are copied byte-for-byte. Modified tensors are de-quantized to float32, edited, then re-packed in their **original type** when gguf-py can pack it (F32, F16, BF16, Q8_0, Q4_0/1, Q5_0/1…). Types gguf-py can only unpack (the K-quants, IQ-quants) are re-packed as **Q8_0**.
-* **Personality:** a small block is prepended to the Jinja `tokenizer.chat_template`. If a conversation has no system message, it inserts one with your persona. Because it lives in the GGUF itself, it works in llama.cpp, LM Studio, llama-cpp-python and anything else that renders the GGUF template. A user-supplied system message still wins. Tested against llama.cpp's own template engine.
-* **Creativity:** multiplies `output_norm.weight` (and its bias, and the `output` bias) by `1/T`. Logits are linear in the final norm's output, so this is exactly equal to baking a sampling temperature `T` into the weights. It's an F32 tensor, so there's no quantization loss.
-* **Teaching (LoRA):**
-  1. 🤗 `transformers` loads the GGUF directly (`gguf_file=`), de-quantizing it.
-  2. A LoRA adapter is trained on every attention/MLP linear layer, with prompt tokens masked from the loss and the model's own chat template applied (persona included).
-  3. Instead of converting the model back with `convert_hf_to_gguf.py` (which needs llama.cpp and can break tokenizers), each `ΔW = B·A·α/r` is **added straight onto the matching tensor of the original GGUF**. HF→GGUF names come from gguf-py's `TensorNameMap`. The layout (identity, llama Q/K rotary permutation or transpose) is detected numerically by comparing the base weight with the GGUF tensor. Tokenizer, metadata and every other tensor stay bit-identical.
-  4. The test-suite checks the reloaded GGUF reproduces what the in-memory model learned.
-* **Layer removal** renumbers `blk.N.*`, updates `{arch}.block_count`, and trims per-layer metadata arrays.
-* **Chat** uses `llama-cpp-python` when installed (`pip install llama-cpp-python`, fast), otherwise `transformers`.
+**Personality.** A short block is prepended to the Jinja `tokenizer.chat_template`. If a conversation has no system message, the block inserts the personality as one. It's stored in the GGUF file, so it also works in llama.cpp, LM Studio, llama-cpp-python and any other tool that renders the GGUF template. A system message from the user still takes priority. This is tested against llama.cpp's own template engine.
 
-Supported for teaching and chatting: the architectures `transformers` can load from GGUF (Llama, Mistral, Qwen2/3, Gemma 2/3, Phi-3, SmolLM, StableLM, Falcon, GPT-2, Starcoder2, …). Everything in **Make it yours** and the **Lab** works on *any* GGUF (MoE, vision, embedding models…), except split files. Merge those first with `llama-gguf-split --merge`.
+**Creativity.** Multiplies `output_norm.weight` (plus its bias and the `output` bias, if present) by `1/T`. Logits are linear in the final norm's output, so this is exactly the same as a sampling temperature `T`, baked into an F32 tensor with no quantization loss.
 
-### Project layout
+**Training.**
+1. Transformers loads the GGUF directly (`gguf_file=`).
+2. A LoRA adapter is trained on the attention and MLP projections, using the model's chat template (including the personality), with prompt tokens masked out of the loss.
+3. Instead of converting back with `convert_hf_to_gguf.py`, every LoRA delta `ΔW = B·A·α/r` is added directly onto the matching tensor in the original GGUF. Names are mapped with gguf-py's `TensorNameMap`. The layout (identity, llama Q/K rotary permutation, or transpose) is detected by comparing the base weights numerically. The tokenizer, metadata and all other tensors stay identical.
+4. The test suite checks that the reloaded GGUF produces the same output as the trained in-memory model.
+
+**Layer removal** renumbers `blk.N.*` tensors, updates `{arch}.block_count`, and trims per-layer metadata arrays.
+
+**Chat** uses `llama-cpp-python` when installed (`pip install llama-cpp-python`, much faster), and Transformers otherwise.
+
+**Compatibility.** Training and chat work with architectures Transformers can load from GGUF: Llama, Mistral, Qwen2/3, Gemma 2/3, Phi-3, SmolLM, StableLM, Falcon, GPT-2, Starcoder2 and others. Personalization and the Model lab work on any single-file GGUF. Merge split models first with `llama-gguf-split --merge`.
+
+## Project layout
+
 ```
 llm_modifier/
   app.py          HTTP API, background jobs, desktop window
-  gguf_tools.py   inspect / edit / persona / creativity / layer removal / blending
-  training.py     LoRA training + merging deltas back into the GGUF
-  datasets.py     flash cards, txt, csv/tsv, json/jsonl (Alpaca, ShareGPT, OpenAI chat)
-  chat.py         chat engine (llama-cpp-python or transformers)
+  gguf_tools.py   inspect, edit, personality, creativity, layer removal, merging
+  training.py     LoRA training and merging deltas back into the GGUF
+  datasets.py     examples, txt, csv/tsv, json/jsonl (Alpaca, ShareGPT, OpenAI chat)
+  chat.py         chat engine (llama-cpp-python or Transformers)
   ui/             index.html, style.css, app.js (no build step)
-packaging/        PyInstaller build script + icons
-tests/            pytest (tiny synthetic GGUF models, no downloads)
+packaging/        PyInstaller build script and icons
+tests/            pytest suite using tiny synthetic GGUF models
 ```
 
-### Develop & build
+## Development
 
 ```bash
 pip install -r requirements-dev.txt
@@ -114,16 +127,19 @@ python -m pytest
 ```
 
 ```bash
-python packaging/build.py          # standalone app in dist/ (add --lite to skip PyTorch)
+python packaging/build.py   # standalone app in dist/ (add --lite to leave out PyTorch)
 ```
 
-Pushing a tag like `v1.0.0` makes GitHub Actions build Windows, macOS and Linux apps and attach them to a GitHub Release.
+Pushing a tag such as `v1.0.0` runs GitHub Actions, which builds the Windows, macOS and Linux apps and attaches them to a release.
 
-## 🤝 Contributing
-Pull requests are welcome! Good first ideas: more personality cards, translations of the UI, K-quant re-packing, a "compare before/after" chat view, DPO training. Please run `python -m pytest` before sending a PR.
+## Contributing
 
-## ⚖️ Responsible use
-You're responsible for what you build and share. Respect the license of the model you start from (e.g. Llama, Qwen and Gemma each have their own terms), and don't use LLM Modifier to make models that harm people.
+Pull requests are welcome. Some ideas: more personality presets, UI translations, K-quant re-packing, a before/after comparison view in chat, DPO training. Please run `python -m pytest` before opening a PR.
+
+## Responsible use
+
+You're responsible for what you build and share. Follow the license of the model you start from (Llama, Qwen and Gemma each have their own terms), and don't use this tool to build models meant to harm people.
 
 ## License
-[MIT](LICENSE) © maksymastro and contributors. Built on top of the fantastic [llama.cpp / gguf-py](https://github.com/ggml-org/llama.cpp), [🤗 Transformers](https://github.com/huggingface/transformers), [PEFT](https://github.com/huggingface/peft) and [pywebview](https://github.com/r0x0r/pywebview).
+
+[MIT](LICENSE). Built on [llama.cpp / gguf-py](https://github.com/ggml-org/llama.cpp), [Transformers](https://github.com/huggingface/transformers), [PEFT](https://github.com/huggingface/peft) and [pywebview](https://github.com/r0x0r/pywebview).

@@ -76,7 +76,7 @@ def load_hf(path: str, device: str | None = None):
         model = AutoModelForCausalLM.from_pretrained(folder, gguf_file=fname, dtype=dtype)
     except Exception as exc:  # noqa: BLE001
         raise gt.GGUFError(
-            "I couldn't open this brain for training/chatting. Supported families include "
+            "This model can't be loaded for training or chat. Supported families include "
             "Llama, Mistral, Qwen, Gemma, Phi-3, SmolLM, Falcon, StableLM, GPT-2 and more. "
             f"(details: {exc})"
         ) from exc
@@ -195,7 +195,7 @@ def train(src: str, dst: str, examples: list[dict], settings: dict[str, Any],
     from peft import LoraConfig, get_peft_model
 
     if not examples:
-        raise gt.GGUFError("Give me at least one example to learn from!")
+        raise gt.GGUFError("Add at least one example to train on.")
     preset = PRESETS.get(settings.get("preset", "normal"), PRESETS["normal"])
     lr = float(settings.get("lr") or preset[1])
     rank = int(settings.get("rank") or preset[2])
@@ -205,18 +205,18 @@ def train(src: str, dst: str, examples: list[dict], settings: dict[str, Any],
     torch.manual_seed(seed)
 
     device = pick_device()
-    progress(0.02, f"Waking up the brain on your {device.upper()}…")
+    progress(0.02, f"Loading model on {device.upper()}…")
     model, tok = load_hf(src, device)
     log(f"Loaded {type(model).__name__} on {device}")
 
     targets = find_targets(model, src)
     if not targets:
-        raise gt.GGUFError("I couldn't find any layers I know how to teach in this model family, sorry!")
+        raise gt.GGUFError("No trainable layers found for this model family.")
     log(f"Teaching {len(targets)} layers with LoRA rank {rank}")
 
     data = encode_examples(tok, examples, max_len)
     if not data:
-        raise gt.GGUFError("Your examples ended up empty after reading them – try adding answers.")
+        raise gt.GGUFError("The examples were empty after processing. Check that they have answers.")
     if settings.get("epochs"):
         steps = int(settings["epochs"]) * len(data)
     else:
@@ -265,7 +265,7 @@ def train(src: str, dst: str, examples: list[dict], settings: dict[str, Any],
         if step % 5 == 0 or step == steps - 1:
             eta = (time.time() - t0) / (step + 1) * (steps - step - 1)
             progress(0.05 + 0.8 * (step + 1) / steps,
-                     f"Learning… step {step + 1}/{steps} · loss {ema:.3f} · ~{int(eta)}s left")
+                     f"Step {step + 1} of {steps} · loss {ema:.3f} · about {int(eta)}s left")
             log(f"step {step + 1}/{steps} loss={lv:.4f} lr={cur_lr:.2e}")
 
     model.eval()
@@ -279,7 +279,7 @@ def train(src: str, dst: str, examples: list[dict], settings: dict[str, Any],
             log(f"(sample generation failed: {exc})")
 
     # ---- merge the LoRA deltas into the original GGUF -----------------------------
-    progress(0.86, "Writing what it learned into a new brain file…")
+    progress(0.86, "Writing the trained weights to a new file…")
     _, _, head_counts = _name_map(src)
     lora_modules = {}
     for name, module in model.named_modules():
@@ -295,7 +295,7 @@ def train(src: str, dst: str, examples: list[dict], settings: dict[str, Any],
                 delta = module.get_delta_weight("default").detach().float().cpu().numpy()
             layout = _layout_fn(arr, base, head_counts)
             if layout is None:
-                raise gt.GGUFError("This model stores its weights in a way I can't match yet, sorry!")
+                raise gt.GGUFError("This model stores its weights in a layout that isn't supported yet.")
             return (arr.reshape(-1) + layout(delta).reshape(-1)).reshape(arr.shape)
         return fn
 

@@ -41,11 +41,11 @@ class GGUFError(Exception):
 
 def open_reader(path: str) -> gguf.GGUFReader:
     if not os.path.isfile(path):
-        raise GGUFError(f"I can't find a file at {path}")
+        raise GGUFError(f"File not found: {path}")
     try:
         reader = gguf.GGUFReader(path, "r")
     except Exception as exc:  # noqa: BLE001
-        raise GGUFError(f"This doesn't look like a GGUF brain file ({exc})") from exc
+        raise GGUFError(f"This doesn't look like a GGUF file ({exc})") from exc
     if _field(reader, "split.count") not in (None, 0, 1):
         raise GGUFError(
             "This model is split into several files. Please merge it first "
@@ -75,18 +75,12 @@ def _preview(value: Any, limit: int = 200) -> Any:
     return value
 
 
-def brain_size_label(n_params: int) -> tuple[str, str]:
-    """A kid-friendly label for the model size."""
+def size_label(n_params: int) -> str:
     b = n_params / 1e9
-    if b < 0.2:
-        return "Tiny brain", "🐣"
-    if b < 1.0:
-        return "Small brain", "🐿️"
-    if b < 4.0:
-        return "Medium brain", "🐶"
-    if b < 15.0:
-        return "Big brain", "🐘"
-    return "Giant brain", "🐋"
+    for limit, label in ((0.2, "Tiny"), (1.0, "Small"), (4.0, "Medium"), (15.0, "Large")):
+        if b < limit:
+            return label
+    return "Very large"
 
 
 def type_name(t: int) -> str:
@@ -128,7 +122,6 @@ def inspect_model(path: str, include_tensors: bool = True) -> dict[str, Any]:
                 "bytes": int(t.n_bytes),
             })
     main_type = max(type_bytes, key=type_bytes.get) if type_bytes else "?"
-    label, emoji = brain_size_label(n_params)
     template = _field(reader, "tokenizer.chat_template")
     metadata = []
     for f in reader.fields.values():
@@ -152,8 +145,7 @@ def inspect_model(path: str, include_tensors: bool = True) -> dict[str, Any]:
         "description": _field(reader, "general.description") or "",
         "architecture": arch,
         "n_params": n_params,
-        "size_label": label,
-        "size_emoji": emoji,
+        "size_label": size_label(n_params),
         "main_type": main_type,
         "type_bytes": type_bytes,
         "n_layers": _field(reader, f"{arch}.block_count"),
@@ -365,9 +357,9 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
     progress = progress or (lambda p, m: None)
     should_cancel = should_cancel or (lambda: False)
     if os.path.abspath(src) == os.path.abspath(dst):
-        raise GGUFError("The new brain must be saved to a different file")
+        raise GGUFError("The new model must be saved to a different file")
 
-    progress(0.01, "Opening the brain…")
+    progress(0.01, "Reading model…")
     reader = open_reader(src)
     arch = _field(reader, "general.architecture")
     if not arch:
@@ -385,7 +377,7 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
         if bad:
             raise GGUFError(f"Layer(s) {bad} don't exist (the model has {block_count} layers: 0–{block_count - 1})")
         if len(removed) >= block_count:
-            raise GGUFError("You can't remove every layer – the brain would be empty!")
+            raise GGUFError("You can't remove every layer.")
         j = 0
         for i in range(block_count):
             if i not in removed:
@@ -398,13 +390,13 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
         other_reader = open_reader(plan.blend_path)
         other_arch = _field(other_reader, "general.architecture")
         if other_arch != arch:
-            raise GGUFError(f"Can't blend a {arch} brain with a {other_arch} brain – they must be the same kind")
+            raise GGUFError(f"Can't merge a {arch} model with a {other_arch} model. Both must use the same architecture.")
         other = {t.name: t for t in other_reader.tensors}
         for t in reader.tensors:
             o = other.get(t.name)
             if o is None or list(o.shape) != list(t.shape):
                 raise GGUFError(
-                    f"The two brains are shaped differently (tensor {t.name}). "
+                    f"The two models have different shapes (tensor {t.name}). "
                     "Blending only works between models of the same family and size."
                 )
 
@@ -417,7 +409,7 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
         elif "output.weight" in names:
             creativity_targets |= {"output.weight", "output.bias"} & names
         else:
-            raise GGUFError("I couldn't find the brain's 'speaking' layer to change creativity")
+            raise GGUFError("Couldn't find the output layer needed to change creativity")
     creativity_scale = 1.0 / max(plan.creativity, 1e-3)
 
     # ---- metadata --------------------------------------------------------------

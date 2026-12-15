@@ -32,22 +32,22 @@ from .chat import ChatEngine, backend_name  # noqa: E402
 
 UI_DIR = Path(__file__).parent / "ui"
 HOME = Path(os.environ.get("LLM_MODIFIER_HOME", Path.home() / "LLM Modifier"))
-BRAINS = HOME / "brains"
-MY_AIS = HOME / "my-ais"
+BRAINS = HOME / "downloaded"
+MY_AIS = HOME / "my-models"
 DATA = HOME / "teaching-data"
 
 STARTERS = [
-    {"id": "smollm2-360m", "name": "SmolLM2 360M", "emoji": "🐣", "size": "~390 MB",
-     "blurb": "Tiny and fast. Perfect for a first try on any computer.",
+    {"id": "smollm2-360m", "name": "SmolLM2 360M", "size": "~390 MB",
+     "blurb": "Small and fast. A good first choice on any computer.",
      "url": "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q8_0.gguf"},
-    {"id": "qwen25-05b", "name": "Qwen2.5 0.5B", "emoji": "🐿️", "size": "~680 MB",
-     "blurb": "Small, clever and speaks many languages.",
+    {"id": "qwen25-05b", "name": "Qwen2.5 0.5B", "size": "~680 MB",
+     "blurb": "Compact and capable, works in many languages.",
      "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf"},
-    {"id": "llama32-1b", "name": "Llama 3.2 1B", "emoji": "🦙", "size": "~1.3 GB",
-     "blurb": "A friendly all-rounder. Needs ~8 GB RAM to teach.",
+    {"id": "llama32-1b", "name": "Llama 3.2 1B", "size": "~1.3 GB",
+     "blurb": "A solid all-rounder. Needs about 8 GB of RAM to train.",
      "url": "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q8_0.gguf"},
-    {"id": "qwen25-15b", "name": "Qwen2.5 1.5B", "emoji": "🐶", "size": "~1.9 GB",
-     "blurb": "Smarter, but slower. Best with a graphics card.",
+    {"id": "qwen25-15b", "name": "Qwen2.5 1.5B", "size": "~1.9 GB",
+     "blurb": "Noticeably smarter, but slower. Best with a GPU.",
      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q8_0.gguf"},
 ]
 
@@ -104,10 +104,10 @@ def run_job(kind: str, fn: Callable[[Job], Any]) -> Job:
             job.error = str(exc)
         except MemoryError:
             job.status = "error"
-            job.error = "Your computer ran out of memory. Try a smaller brain!"
+            job.error = "Your computer ran out of memory. Try a smaller model."
         except Exception as exc:  # noqa: BLE001
             job.status = "error"
-            job.error = f"Oops, something went wrong: {exc}"
+            job.error = f"Something went wrong: {exc}"
             job.log(traceback.format_exc())
             traceback.print_exc()
 
@@ -205,13 +205,13 @@ def download(job: Job, url: str, dest: Path) -> dict[str, Any]:
     return {"path": str(dest)}
 
 
-def install_superpowers(job: Job) -> dict[str, Any]:
+def install_training_tools(job: Job) -> dict[str, Any]:
     if getattr(sys, "frozen", False):
         raise gt.GGUFError("This app version can't install extras. Please download the 'full' version "
                            "from the GitHub Releases page.")
     pkgs = ["torch", "transformers>=4.46", "peft>=0.13", "accelerate", "sentencepiece", "protobuf"]
     cmd = [sys.executable, "-m", "pip", "install", "--upgrade", *pkgs]
-    job.set(0.05, "Installing AI superpowers (this can take a few minutes)…")
+    job.set(0.05, "Installing PyTorch and friends. This can take a few minutes…")
     job.log(" ".join(cmd))
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert proc.stdout
@@ -224,8 +224,8 @@ def install_superpowers(job: Job) -> dict[str, Any]:
             proc.kill()
             raise gt.GGUFError("Cancelled")
     if proc.wait() != 0:
-        raise gt.GGUFError("Installing failed – see the log in Expert mode for details.")
-    job.set(1.0, "Superpowers installed! 🎉")
+        raise gt.GGUFError("Installation failed. Turn on Advanced mode to see the log.")
+    job.set(1.0, "Installed.")
     return {"ok": True}
 
 
@@ -274,7 +274,7 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
         return library()
     if route == "pick-file":
         kind = body.get("kind", "model")
-        types = ("GGUF brain (*.gguf)",) if kind == "model" else \
+        types = ("GGUF model (*.gguf)",) if kind == "model" else \
             ("Teaching data (*.txt;*.md;*.json;*.jsonl;*.csv;*.tsv)",)
         path = native_dialog("open", types)
         return {"path": path, "fallback": path is None}
@@ -293,14 +293,14 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
 
         def work(job: Job):
             res = gt.apply_edits(src, str(dst), plan, job.set, lambda: job.cancelled)
-            job.set(1.0, "Your new AI is ready! ✨")
+            job.set(1.0, "Saved.")
             return res
         return run_job("apply", work).to_dict()
     if route == "train":
         src = body["path"]
         settings = body.get("settings", {})
         name = settings.get("name") or gt.inspect_model(src, include_tensors=False)["name"]
-        dst = unique_path(MY_AIS, slug(name + "-smarter" if "smarter" not in name else name))
+        dst = unique_path(MY_AIS, slug(name + "-trained" if not name.endswith("trained") else name))
         examples = datasets.build_dataset(body.get("cards"), body.get("files"))
 
         def work(job: Job):
@@ -308,16 +308,16 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
             CHAT.unload()  # free memory for training
             res = train(src, str(dst), examples, dict(settings, name=name), job.set,
                         lambda: job.cancelled, job.log)
-            job.set(1.0, "All done learning! 🎓")
+            job.set(1.0, "Training finished.")
             return res
         return run_job("train", work).to_dict()
     if route == "download":
         url = body["url"]
         if not url.startswith("https://"):
-            raise gt.GGUFError("Please use an https:// link")
+            raise gt.GGUFError("Please use an https:// URL")
         fname = os.path.basename(urllib.parse.urlparse(url).path) or "model.gguf"
         if not fname.endswith(".gguf"):
-            raise gt.GGUFError("The link must point to a .gguf file")
+            raise gt.GGUFError("The URL must point to a .gguf file")
         dest = BRAINS / fname
         if dest.exists():
             job = Job("download")
@@ -326,7 +326,7 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
             return job.to_dict()
         return run_job("download", lambda job: download(job, url, dest)).to_dict()
     if route == "install":
-        return run_job("install", install_superpowers).to_dict()
+        return run_job("install", install_training_tools).to_dict()
     if route == "chat-load":
         return run_job("chat-load", lambda job: CHAT.load(body["path"], job.set)).to_dict()
     if route == "chat-send":
@@ -359,7 +359,7 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
         return {"ok": True}
     if route == "export":
         src = Path(body["path"])
-        dst = native_dialog("save", ("GGUF brain (*.gguf)",), src.name)
+        dst = native_dialog("save", ("GGUF model (*.gguf)",), src.name)
         if dst is None:  # browser mode: copy to Downloads
             downloads = Path.home() / "Downloads"
             dst = str(unique_path(downloads if downloads.exists() else Path.home(), src.stem))
@@ -372,7 +372,7 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
     if route == "delete":
         p = Path(body["path"]).resolve()
         if p.parent not in (MY_AIS.resolve(), BRAINS.resolve()):
-            raise gt.GGUFError("I can only delete brains inside the LLM Modifier folder")
+            raise gt.GGUFError("Only models inside the LLM Modifier folder can be deleted")
         if CHAT.path and Path(CHAT.path).resolve() == p:
             CHAT.unload()
         p.unlink(missing_ok=True)
@@ -415,7 +415,7 @@ class Handler(BaseHTTPRequestHandler):
         kind = self.headers.get("X-Kind", "model")
         folder = BRAINS if kind == "model" else DATA
         if kind == "model" and not name.lower().endswith(".gguf"):
-            return self._send(400, {"error": "Only .gguf files can be brains"})
+            return self._send(400, {"error": "Only .gguf files can be imported as models"})
         base, ext = os.path.splitext(slug(name))
         dest = unique_path(folder, base, ext or ".bin")
         remaining = int(self.headers.get("Content-Length", 0))
@@ -442,7 +442,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": False, "error": f"Missing field {exc}"})
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
-            self._send(200, {"ok": False, "error": f"Oops: {exc}"})
+            self._send(200, {"ok": False, "error": f"Error: {exc}"})
 
 
 def free_port() -> int:

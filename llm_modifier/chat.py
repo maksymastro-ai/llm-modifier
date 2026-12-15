@@ -1,4 +1,4 @@
-"""Talk to a brain.
+"""Chat with a model.
 
 Uses ``llama-cpp-python`` when it's installed (fast, native GGUF, uses the
 GGUF chat template incl. the baked-in personality). Otherwise falls back to
@@ -49,8 +49,8 @@ class ChatEngine:
             self.unload()
             backend = backend_name()
             if backend is None:
-                raise gt.GGUFError("Chatting needs the AI engine. Click 'Install superpowers' first!")
-            progress(0.1, "Waking up the brain…")
+                raise gt.GGUFError("Chat needs the training tools (PyTorch). Install them on the Teach page first.")
+            progress(0.1, "Loading model…")
             if backend == "llama.cpp":
                 from llama_cpp import Llama
                 self._llama = Llama(model_path=path, n_ctx=4096, n_gpu_layers=-1, verbose=False)
@@ -58,7 +58,7 @@ class ChatEngine:
                 from .training import load_hf
                 self._hf = load_hf(path)
             self.path, self.mtime, self.backend = path, mtime, backend
-            progress(1.0, "Ready to chat!")
+            progress(1.0, "Ready.")
             return {"backend": backend}
 
     def reply(self, messages: list[dict], temperature: float, max_tokens: int,
@@ -102,4 +102,4 @@ class ChatEngine:
                 if "error" in result:
                     raise result["error"]
                 return out.strip()
-            raise gt.GGUFError("No brain is loaded for chatting yet")
+            raise gt.GGUFError("No model is loaded yet")

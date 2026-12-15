@@ -9,212 +9,237 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="logo"><img src="icon.svg" alt=""><span>LLM <b>Modifier</b></span></div>
-  <div id="current-brain" class="brain-chip hidden" title="The brain you're working on">
-    <span class="emoji" id="cb-emoji">🧠</span><span id="cb-name">No brain yet</span>
+  <a class="logo" href="#" onclick="go('pick');return false"><img src="icon.svg" alt=""><span>LLM Modifier</span></a>
+  <div id="current-brain" class="current hidden">
+    <span class="current-label">Current model</span>
+    <span id="cb-name" class="current-name">None</span>
   </div>
   <div class="top-actions">
-    <button class="ghost" id="open-folder" title="Open the folder where your AIs are saved">📁 My AIs</button>
-    <label class="switch" title="Show the grown-up controls">
-      <input type="checkbox" id="expert-toggle"><span class="slider"></span><span class="label">🔬 Expert mode</span>
+    <button class="btn-link" id="open-folder" title="Open the folder where your models are saved">Open models folder</button>
+    <label class="switch" title="Show advanced controls">
+      <input type="checkbox" id="expert-toggle"><span class="track"></span><span>Advanced mode</span>
     </label>
   </div>
 </header>
 
-<nav class="steps" id="steps">
-  <button data-step="pick" class="active"><span class="num">1</span>🧠 Pick a brain</button>
-  <button data-step="style" disabled><span class="num">2</span>🎨 Make it yours</button>
-  <button data-step="teach" disabled><span class="num">3</span>📚 Teach it</button>
-  <button data-step="talk" disabled><span class="num">4</span>💬 Talk to it</button>
-  <button data-step="save" disabled><span class="num">5</span>🎁 Save &amp; share</button>
-  <button data-step="lab" disabled class="expert-only"><span class="num">🔬</span>Lab</button>
+<div class="layout">
+<nav class="sidebar" id="steps">
+  <div class="nav-title">Steps</div>
+  <button data-step="pick" class="active"><span class="num">1</span>Choose a model</button>
+  <button data-step="style" disabled><span class="num">2</span>Personalize</button>
+  <button data-step="teach" disabled><span class="num">3</span>Teach</button>
+  <button data-step="talk" disabled><span class="num">4</span>Chat</button>
+  <button data-step="save" disabled><span class="num">5</span>Save and share</button>
+  <div class="nav-title expert-only">Advanced</div>
+  <button data-step="lab" disabled class="expert-only"><span class="num">&#8250;</span>Model lab</button>
+  <div class="sidebar-foot" id="engine-info"></div>
 </nav>
 
 <main>
-<!-- ======================= 1. PICK ======================= -->
+<!-- 1. PICK -->
 <section id="step-pick" class="step active">
-  <h1>Every AI starts with a <span class="hl">brain</span> 🧠</h1>
-  <p class="lead">A brain is a <code>.gguf</code> file. Drop one here, or grab a free starter brain below.</p>
+  <div class="page-head">
+    <h1>Choose a model</h1>
+    <p class="lead">A model is a single <code>.gguf</code> file. Open one from your computer, or download one of the starter models below.</p>
+  </div>
 
   <div id="dropzone" class="dropzone" tabindex="0">
-    <div class="big">📦</div>
-    <div><b>Drop a brain file here</b><br>or click to choose one from your computer</div>
+    <strong>Drop a .gguf file here</strong>
+    <span>or <u>browse your computer</u></span>
     <input type="file" id="file-input" accept=".gguf" hidden>
   </div>
 
-  <div id="brain-card" class="card brain-card hidden"></div>
+  <div id="brain-card" class="panel model-summary hidden"></div>
 
-  <h2>🎁 Starter brains <small>(free downloads)</small></h2>
-  <div id="starters" class="grid starters"></div>
-  <div class="expert-only card url-box">
-    <b>Download from a link</b>
-    <div class="row"><input id="url-input" placeholder="https://huggingface.co/…/resolve/main/model.gguf"><button id="url-go">⬇️ Download</button></div>
+  <div class="section-head"><h2>Starter models</h2><span class="muted">Free downloads from Hugging Face</span></div>
+  <div id="starters" class="starters"></div>
+
+  <div class="panel expert-only">
+    <div class="panel-title">Download from a URL</div>
+    <div class="row"><input id="url-input" placeholder="https://huggingface.co/…/resolve/main/model.gguf"><button class="btn" id="url-go">Download</button></div>
   </div>
 
-  <h2>🗂️ Your brains &amp; AIs</h2>
-  <div id="library" class="library"><p class="muted">Nothing here yet!</p></div>
+  <div class="section-head"><h2>Your library</h2></div>
+  <div id="library" class="panel flush"><p class="empty">Nothing here yet.</p></div>
 </section>
 
-<!-- ======================= 2. STYLE ======================= -->
+<!-- 2. STYLE -->
 <section id="step-style" class="step">
-  <h1>Make it <span class="hl">yours</span> 🎨</h1>
-  <div class="card">
-    <h3>✏️ What's your AI called?</h3>
-    <input id="ai-name" class="big-input" maxlength="60" placeholder="e.g. Captain Sparkles">
+  <div class="page-head">
+    <h1>Personalize</h1>
+    <p class="lead">Give your model a name, a personality and decide how adventurous its answers should be. You get a new file; the original stays untouched.</p>
   </div>
-  <div class="card">
-    <h3>🎭 Pick a personality</h3>
-    <div id="personas" class="grid personas"></div>
-    <textarea id="persona-text" rows="3" placeholder="Describe how your AI should behave… e.g. You are a friendly dragon who loves math."></textarea>
-    <p class="hint">This is baked into the brain file, so it works in other apps too (LM Studio, llama.cpp…).</p>
-  </div>
-  <div class="card">
-    <h3>🎢 How creative should it be?</h3>
-    <div class="dial">
-      <span>🐢 Calm &amp; careful</span>
-      <input type="range" id="creativity" min="0" max="100" value="50">
-      <span>Wild &amp; silly 🎉</span>
+  <div class="panel">
+    <div class="field">
+      <label for="ai-name">Name</label>
+      <input id="ai-name" maxlength="60" placeholder="e.g. Captain Sparkles">
     </div>
-    <p class="hint" id="creativity-hint">Just right – like it is now.</p>
   </div>
-  <div class="card expert-only">
-    <h3>📝 Description</h3>
-    <input id="ai-desc" placeholder="general.description">
-    <p class="hint">Creativity is implemented by scaling <code>output_norm.weight</code> (and output biases) by 1/T – equivalent to baking a sampling temperature T into the weights.</p>
+  <div class="panel">
+    <div class="panel-title">Personality</div>
+    <p class="help">Pick one to start from, then change the text however you like.</p>
+    <div id="personas" class="personas"></div>
+    <textarea id="persona-text" rows="3" placeholder="Describe how the model should behave, e.g. You are a friendly dragon who loves maths."></textarea>
+    <p class="help">Saved inside the model file, so it also works in LM Studio, llama.cpp and similar apps.</p>
   </div>
-  <div class="actions"><button class="primary big" id="apply-style">✨ Make the magic!</button></div>
+  <div class="panel">
+    <div class="panel-title">Creativity</div>
+    <div class="dial">
+      <span>Careful</span>
+      <input type="range" id="creativity" min="0" max="100" value="50">
+      <span>Adventurous</span>
+    </div>
+    <p class="help" id="creativity-hint">Unchanged.</p>
+  </div>
+  <div class="panel expert-only">
+    <div class="field">
+      <label for="ai-desc">Description <span class="muted mono">general.description</span></label>
+      <input id="ai-desc">
+    </div>
+    <p class="help">Creativity scales <code>output_norm.weight</code> (and output biases) by 1/T, which is the same as baking a sampling temperature T into the weights.</p>
+  </div>
+  <div class="actions"><button class="btn btn-lg" id="apply-style">Save changes as a new model</button></div>
 </section>
 
-<!-- ======================= 3. TEACH ======================= -->
+<!-- 3. TEACH -->
 <section id="step-teach" class="step">
-  <h1>Teach it <span class="hl">new things</span> 📚</h1>
-  <div id="ml-missing" class="card warn hidden">
-    <h3>🚀 Teaching needs superpowers</h3>
-    <p>Teaching an AI needs some extra tools (PyTorch). It's a one-time download of about 1–3&nbsp;GB.</p>
-    <button class="primary" id="install-ml">🚀 Install superpowers</button>
+  <div class="page-head">
+    <h1>Teach</h1>
+    <p class="lead">Show the model examples of what you want it to say. It studies them and remembers.</p>
   </div>
-  <div class="card">
-    <h3>🃏 Flash cards</h3>
-    <p class="muted">Write what someone might say, and what your AI should answer. More cards = smarter AI!</p>
+  <div id="ml-missing" class="notice hidden">
+    <div>
+      <strong>Teaching needs an extra download</strong>
+      <p>PyTorch is required to train models. It's a one-time install of about 1–3 GB.</p>
+    </div>
+    <button class="btn" id="install-ml">Install</button>
+  </div>
+  <div class="panel">
+    <div class="panel-title">Examples</div>
+    <div class="cards-head"><span>When someone says</span><span>The model answers</span><span></span></div>
     <div id="cards"></div>
     <div class="row">
-      <button id="add-card">➕ Add a card</button>
-      <button class="ghost" id="idea-cards">💡 Give me ideas</button>
+      <button class="btn btn-secondary" id="add-card">Add example</button>
+      <button class="btn-link" id="idea-cards">Suggest some questions</button>
     </div>
   </div>
-  <div class="card">
-    <h3>📄 …or feed it a whole file</h3>
-    <p class="muted">A story (<code>.txt</code>), a table of questions &amp; answers (<code>.csv</code>), or chat data (<code>.jsonl</code>).</p>
-    <div id="data-drop" class="dropzone small"><b>Drop a file here</b> or click to choose<input type="file" id="data-input" hidden accept=".txt,.md,.csv,.tsv,.json,.jsonl"></div>
+  <div class="panel">
+    <div class="panel-title">Or use a file</div>
+    <p class="help">A story or notes (<code>.txt</code>), questions and answers (<code>.csv</code>), or chat data (<code>.jsonl</code>).</p>
+    <div id="data-drop" class="dropzone small"><strong>Drop a file here</strong><span>or <u>browse</u></span><input type="file" id="data-input" hidden accept=".txt,.md,.csv,.tsv,.json,.jsonl"></div>
     <div id="data-files"></div>
   </div>
-  <div class="card">
-    <h3>⏰ How long should it study?</h3>
-    <div class="grid presets">
-      <label class="pick"><input type="radio" name="preset" value="quick"><span>😴<b>Quick nap</b><small>A couple of minutes</small></span></label>
-      <label class="pick"><input type="radio" name="preset" value="normal" checked><span>🛏️<b>Good night's sleep</b><small>Best for most things</small></span></label>
-      <label class="pick"><input type="radio" name="preset" value="deep"><span>📚<b>Big study session</b><small>Remembers the most</small></span></label>
+  <div class="panel">
+    <div class="panel-title">Study time</div>
+    <div class="segmented">
+      <label><input type="radio" name="preset" value="quick"><span><b>Short</b><small>A couple of minutes</small></span></label>
+      <label><input type="radio" name="preset" value="normal" checked><span><b>Normal</b><small>Recommended</small></span></label>
+      <label><input type="radio" name="preset" value="deep"><span><b>Long</b><small>Remembers the most</small></span></label>
     </div>
     <div class="expert-only grid4">
-      <label>Learning rate<input id="t-lr" placeholder="auto"></label>
-      <label>LoRA rank<input id="t-rank" placeholder="auto"></label>
-      <label>Epochs<input id="t-epochs" placeholder="auto"></label>
-      <label>Max tokens / example<input id="t-maxlen" placeholder="512"></label>
+      <div class="field"><label>Learning rate</label><input id="t-lr" placeholder="auto"></div>
+      <div class="field"><label>LoRA rank</label><input id="t-rank" placeholder="auto"></div>
+      <div class="field"><label>Epochs</label><input id="t-epochs" placeholder="auto"></div>
+      <div class="field"><label>Max tokens per example</label><input id="t-maxlen" placeholder="512"></div>
     </div>
   </div>
-  <div class="actions"><button class="primary big" id="start-train">🎓 Start learning!</button></div>
-  <div id="train-result" class="card hidden"></div>
+  <div class="actions"><button class="btn btn-lg" id="start-train">Start training</button></div>
+  <div id="train-result" class="panel hidden"></div>
 </section>
 
-<!-- ======================= 4. TALK ======================= -->
+<!-- 4. TALK -->
 <section id="step-talk" class="step">
-  <h1>Talk to <span class="hl" id="talk-name">your AI</span> 💬</h1>
-  <div class="chat card">
-    <div id="chat-log" class="chat-log"><div class="msg sys">Say hi! 👋</div></div>
+  <div class="page-head">
+    <h1>Chat with <span id="talk-name">your model</span></h1>
+  </div>
+  <div class="panel chat flush">
+    <div id="chat-log" class="chat-log"><div class="msg sys">Send a message to start.</div></div>
     <div class="chat-input">
-      <textarea id="chat-text" rows="1" placeholder="Type a message…"></textarea>
-      <button class="primary" id="chat-send">Send ➤</button>
+      <textarea id="chat-text" rows="1" placeholder="Write a message…"></textarea>
+      <button class="btn" id="chat-send">Send</button>
     </div>
     <div class="chat-tools">
-      <label>🌡️ Creativity <input type="range" id="chat-temp" min="0" max="150" value="70"><span id="chat-temp-v">0.70</span></label>
-      <button class="ghost" id="chat-clear">🧹 New chat</button>
+      <label>Temperature <input type="range" id="chat-temp" min="0" max="150" value="70"><span id="chat-temp-v" class="mono">0.70</span></label>
+      <button class="btn-link" id="chat-clear">New conversation</button>
       <span class="muted" id="chat-backend"></span>
     </div>
   </div>
 </section>
 
-<!-- ======================= 5. SAVE ======================= -->
+<!-- 5. SAVE -->
 <section id="step-save" class="step">
-  <h1>Your AI is <span class="hl">ready</span>! 🎁</h1>
-  <div class="card" id="save-card"></div>
-  <div class="card">
-    <h3>📱 Use it in other apps</h3>
-    <div class="howto">
-      <div><b>LM Studio</b><p>Drag the file into LM Studio's <i>My Models</i> folder, then pick it and chat.</p></div>
-      <div><b>Ollama</b><p>Make a file called <code>Modelfile</code> with:</p><pre id="ollama-snippet"></pre><p>then run <code>ollama create my-ai -f Modelfile</code></p></div>
-      <div><b>llama.cpp</b><pre id="llamacpp-snippet"></pre></div>
-    </div>
+  <div class="page-head">
+    <h1>Save and share</h1>
+    <p class="lead">Your model is one file. Copy it anywhere, send it to a friend, or open it in other apps.</p>
+  </div>
+  <div class="panel" id="save-card"></div>
+  <div class="section-head"><h2>Use it in other apps</h2></div>
+  <div class="howto">
+    <div class="panel"><div class="panel-title">LM Studio</div><p>Move the file into LM Studio's models folder, then select it and start a chat.</p></div>
+    <div class="panel"><div class="panel-title">Ollama</div><p>Create a file named <code>Modelfile</code> containing:</p><pre id="ollama-snippet"></pre><p>then run <code>ollama create my-model -f Modelfile</code>.</p></div>
+    <div class="panel"><div class="panel-title">llama.cpp</div><pre id="llamacpp-snippet"></pre></div>
   </div>
 </section>
 
-<!-- ======================= LAB ======================= -->
+<!-- LAB -->
 <section id="step-lab" class="step">
-  <h1>🔬 The Lab <small class="muted">for ML engineers</small></h1>
+  <div class="page-head">
+    <h1>Model lab</h1>
+    <p class="lead">Low-level editing for people who know what a tensor is. All changes are written to a new file.</p>
+  </div>
   <div class="lab-grid">
-    <div class="card">
-      <h3>🧾 Metadata</h3>
-      <input id="meta-filter" placeholder="Filter keys…">
+    <div class="panel">
+      <div class="panel-title">Metadata</div>
+      <input id="meta-filter" placeholder="Filter keys">
       <div id="meta-table" class="table-wrap"></div>
-      <div class="row"><input id="meta-new-key" placeholder="new.key"><input id="meta-new-val" placeholder="value"><button id="meta-add">Add/Set</button></div>
+      <div class="row"><input id="meta-new-key" placeholder="key"><input id="meta-new-val" placeholder="value"><button class="btn btn-secondary" id="meta-add">Set</button></div>
     </div>
-    <div class="card">
-      <h3>🧮 Tensors</h3>
-      <input id="tensor-filter" placeholder="Filter tensors… (e.g. blk.0.)">
+    <div class="panel">
+      <div class="panel-title">Tensors</div>
+      <input id="tensor-filter" placeholder="Filter tensors, e.g. blk.0.">
       <div id="tensor-table" class="table-wrap"></div>
       <div id="tensor-stats"></div>
     </div>
-    <div class="card">
-      <h3>🔪 Weight surgery</h3>
-      <p class="muted">Operations run on de-quantized float32 values and are re-packed in the original type (K-quants → Q8_0). Patterns are globs, e.g. <code>blk.*.ffn_down.weight</code>.</p>
+    <div class="panel">
+      <div class="panel-title">Weight operations</div>
+      <p class="help">Applied to de-quantized float32 values, then re-packed in the original type (K-quants become Q8_0). Patterns are globs such as <code>blk.*.ffn_down.weight</code>.</p>
       <div id="ops"></div>
-      <button id="add-op">➕ Add operation</button>
+      <button class="btn btn-secondary" id="add-op">Add operation</button>
     </div>
-    <div class="card">
-      <h3>✂️ Remove layers</h3>
-      <p class="muted">Click blocks to drop them (tensors are renumbered and <code>block_count</code> + per-layer arrays updated).</p>
+    <div class="panel">
+      <div class="panel-title">Remove layers</div>
+      <p class="help">Click blocks to drop them. Tensors are renumbered and <code>block_count</code> plus per-layer arrays are updated.</p>
       <div id="layers" class="layers"></div>
     </div>
-    <div class="card">
-      <h3>🧪 Brain blender</h3>
-      <p class="muted">Linear-interpolate every tensor with another model of the same architecture &amp; shape.</p>
-      <div class="row"><input id="blend-path" placeholder="/path/to/other.gguf"><button id="blend-pick">Choose…</button></div>
-      <div class="dial"><span>This brain</span><input type="range" id="blend-ratio" min="0" max="100" value="0"><span>Other brain</span></div>
-      <p class="hint" id="blend-hint">0% other</p>
+    <div class="panel">
+      <div class="panel-title">Merge with another model</div>
+      <p class="help">Linear interpolation of every tensor. Both models need the same architecture and shapes.</p>
+      <div class="row"><input id="blend-path" placeholder="/path/to/other.gguf"><button class="btn btn-secondary" id="blend-pick">Browse</button></div>
+      <div class="dial"><span>This model</span><input type="range" id="blend-ratio" min="0" max="100" value="0"><span>Other</span></div>
+      <p class="help" id="blend-hint">0% other model</p>
     </div>
-    <div class="card">
-      <h3>🧩 Chat template (Jinja)</h3>
+    <div class="panel">
+      <div class="panel-title">Chat template (Jinja)</div>
       <textarea id="tpl-text" rows="8" spellcheck="false" class="mono"></textarea>
-      <label class="inline"><input type="checkbox" id="tpl-replace"> Replace template with the text above</label>
+      <label class="check"><input type="checkbox" id="tpl-replace"> Replace the template with this text</label>
     </div>
   </div>
-  <div class="actions"><button class="primary big" id="lab-apply">⚗️ Apply lab changes → new file</button></div>
-  <div class="card"><h3>📜 Log</h3><pre id="log" class="log"></pre></div>
+  <div class="actions"><button class="btn btn-lg" id="lab-apply">Apply and save as a new model</button></div>
+  <div class="panel"><div class="panel-title">Log</div><pre id="log" class="log"></pre></div>
 </section>
 </main>
+</div>
 
-<!-- progress overlay -->
 <div id="overlay" class="overlay hidden">
-  <div class="overlay-box">
-    <div class="spinner-brain" id="ov-emoji">🧠</div>
-    <h2 id="ov-title">Working…</h2>
+  <div class="dialog">
+    <div class="dialog-title" id="ov-title">Working</div>
     <div class="bar"><div id="ov-bar"></div></div>
-    <p id="ov-msg" class="muted">Starting…</p>
-    <canvas id="ov-chart" width="420" height="80" class="hidden"></canvas>
-    <button class="ghost" id="ov-cancel">✋ Stop</button>
+    <div class="dialog-row"><span id="ov-msg" class="muted">Starting…</span><span id="ov-pct" class="mono">0%</span></div>
+    <canvas id="ov-chart" width="440" height="90" class="hidden"></canvas>
+    <div class="dialog-foot"><button class="btn btn-secondary" id="ov-cancel">Cancel</button></div>
   </div>
 </div>
 <div id="toast" class="toast hidden"></div>
-<canvas id="confetti"></canvas>
 <script src="app.js"></script>
 </body>
 </html>
