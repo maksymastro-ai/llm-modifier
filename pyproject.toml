@@ -26,7 +26,7 @@ version = { attr = "llm_modifier.__version__" }
 include = ["llm_modifier*"]
 
 [tool.setuptools.package-data]
-llm_modifier = ["ui/*"]
+llm_modifier = ["ui/*", "ui/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

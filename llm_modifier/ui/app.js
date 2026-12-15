@@ -94,13 +94,13 @@ function drawChart(vals) {
   const c = $("#ov-chart"), g = c.getContext("2d");
   const W = c.width, H = c.height, pad = 12;
   g.clearRect(0, 0, W, H);
-  g.strokeStyle = "#ebebeb"; g.lineWidth = 1;
+  g.strokeStyle = "#e5e5e5"; g.lineWidth = 1;
   for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (H / 4) * i); g.lineTo(W, (H / 4) * i); g.stroke(); }
-  g.fillStyle = "#6d6d6d"; g.font = "11px -apple-system, 'Segoe UI', sans-serif";
+  g.fillStyle = "#000"; g.font = "bold 11px 'JetBrains Mono', monospace";
   g.fillText(vals.length ? "Training loss " + vals[vals.length - 1].toFixed(3) : "Training loss", 8, 14);
   if (vals.length < 2) return;
   const max = Math.max(...vals), min = Math.min(...vals), span = max - min || 1;
-  g.lineWidth = 2; g.strokeStyle = "#f6821f"; g.beginPath();
+  g.lineWidth = 3; g.strokeStyle = "#000"; g.beginPath();
   vals.forEach((v, i) => {
     const x = pad + (i / (vals.length - 1)) * (W - 2 * pad);
     const y = H - pad - ((v - min) / span) * (H - 2 * pad - 10);
@@ -525,8 +525,8 @@ function renderTensors() {
         <canvas id="hist" width="460" height="100" style="width:100%;margin-top:10px"></canvas>
         <div class="row"><button class="btn btn-secondary" id="op-this">Add operation for this tensor</button></div>`;
       const c = $("#hist"), g = c.getContext("2d"), mx = Math.max(...s.hist, 1), w = c.width / s.hist.length;
-      g.fillStyle = "#f6821f";
-      s.hist.forEach((h, i) => { const hh = (h / mx) * (c.height - 2); g.fillRect(i * w + 0.5, c.height - hh, w - 1, hh); });
+      g.fillStyle = "#ff6a00"; g.strokeStyle = "#000"; g.lineWidth = 1.5;
+      s.hist.forEach((h, i) => { const hh = (h / mx) * (c.height - 2); g.fillRect(i * w, c.height - hh, w, hh); g.strokeRect(i * w, c.height - hh, w, hh); });
       $("#op-this").onclick = () => { state.labOps.push({ pattern: s.name, op: "scale", amount: 1.0 }); renderOps(); };
     } catch (e) { $("#tensor-stats").innerHTML = `<p class="help">${esc(e.message)}</p>`; }
   }));

@@ -142,4 +142,4 @@ You're responsible for what you build and share. Follow the license of the model
 
 ## License
 
-[MIT](LICENSE). Built on [llama.cpp / gguf-py](https://github.com/ggml-org/llama.cpp), [Transformers](https://github.com/huggingface/transformers), [PEFT](https://github.com/huggingface/peft) and [pywebview](https://github.com/r0x0r/pywebview).
+[MIT](LICENSE). Fonts: Space Grotesk and JetBrains Mono (SIL Open Font License, see `llm_modifier/ui/fonts/OFL.txt`). Built on [llama.cpp / gguf-py](https://github.com/ggml-org/llama.cpp), [Transformers](https://github.com/huggingface/transformers), [PEFT](https://github.com/huggingface/peft) and [pywebview](https://github.com/r0x0r/pywebview).
