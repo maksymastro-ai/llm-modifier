@@ -22,7 +22,7 @@ jobs:
           - os: windows-latest
             label: Windows
             asset: LLM-Modifier-Windows-x64.zip
-          - os: macos-14
+          - os: macos-latest
             label: macOS (Apple Silicon)
             asset: LLM-Modifier-macOS-AppleSilicon.zip
           - os: ubuntu-22.04
