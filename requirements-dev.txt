@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest
+jinja2
+pyinstaller>=6.6

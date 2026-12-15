@@ -1,0 +1,13 @@
+# Core (open, inspect, personalise and edit brains)
+gguf>=0.17
+numpy>=1.26
+certifi
+pywebview>=5.0; sys_platform != "linux"
+pywebview[qt]>=5.0; sys_platform == "linux"
+# Teaching + chatting ("superpowers")
+torch>=2.2
+transformers>=4.46
+peft>=0.13
+accelerate
+sentencepiece
+protobuf

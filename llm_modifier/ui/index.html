@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Modifier</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="logo"><img src="icon.svg" alt=""><span>LLM <b>Modifier</b></span></div>
+  <div id="current-brain" class="brain-chip hidden" title="The brain you're working on">
+    <span class="emoji" id="cb-emoji">🧠</span><span id="cb-name">No brain yet</span>
+  </div>
+  <div class="top-actions">
+    <button class="ghost" id="open-folder" title="Open the folder where your AIs are saved">📁 My AIs</button>
+    <label class="switch" title="Show the grown-up controls">
+      <input type="checkbox" id="expert-toggle"><span class="slider"></span><span class="label">🔬 Expert mode</span>
+    </label>
+  </div>
+</header>
+
+<nav class="steps" id="steps">
+  <button data-step="pick" class="active"><span class="num">1</span>🧠 Pick a brain</button>
+  <button data-step="style" disabled><span class="num">2</span>🎨 Make it yours</button>
+  <button data-step="teach" disabled><span class="num">3</span>📚 Teach it</button>
+  <button data-step="talk" disabled><span class="num">4</span>💬 Talk to it</button>
+  <button data-step="save" disabled><span class="num">5</span>🎁 Save &amp; share</button>
+  <button data-step="lab" disabled class="expert-only"><span class="num">🔬</span>Lab</button>
+</nav>
+
+<main>
+<!-- ======================= 1. PICK ======================= -->
+<section id="step-pick" class="step active">
+  <h1>Every AI starts with a <span class="hl">brain</span> 🧠</h1>
+  <p class="lead">A brain is a <code>.gguf</code> file. Drop one here, or grab a free starter brain below.</p>
+
+  <div id="dropzone" class="dropzone" tabindex="0">
+    <div class="big">📦</div>
+    <div><b>Drop a brain file here</b><br>or click to choose one from your computer</div>
+    <input type="file" id="file-input" accept=".gguf" hidden>
+  </div>
+
+  <div id="brain-card" class="card brain-card hidden"></div>
+
+  <h2>🎁 Starter brains <small>(free downloads)</small></h2>
+  <div id="starters" class="grid starters"></div>
+  <div class="expert-only card url-box">
+    <b>Download from a link</b>
+    <div class="row"><input id="url-input" placeholder="https://huggingface.co/…/resolve/main/model.gguf"><button id="url-go">⬇️ Download</button></div>
+  </div>
+
+  <h2>🗂️ Your brains &amp; AIs</h2>
+  <div id="library" class="library"><p class="muted">Nothing here yet!</p></div>
+</section>
+
+<!-- ======================= 2. STYLE ======================= -->
+<section id="step-style" class="step">
+  <h1>Make it <span class="hl">yours</span> 🎨</h1>
+  <div class="card">
+    <h3>✏️ What's your AI called?</h3>
+    <input id="ai-name" class="big-input" maxlength="60" placeholder="e.g. Captain Sparkles">
+  </div>
+  <div class="card">
+    <h3>🎭 Pick a personality</h3>
+    <div id="personas" class="grid personas"></div>
+    <textarea id="persona-text" rows="3" placeholder="Describe how your AI should behave… e.g. You are a friendly dragon who loves math."></textarea>
+    <p class="hint">This is baked into the brain file, so it works in other apps too (LM Studio, llama.cpp…).</p>
+  </div>
+  <div class="card">
+    <h3>🎢 How creative should it be?</h3>
+    <div class="dial">
+      <span>🐢 Calm &amp; careful</span>
+      <input type="range" id="creativity" min="0" max="100" value="50">
+      <span>Wild &amp; silly 🎉</span>
+    </div>
+    <p class="hint" id="creativity-hint">Just right – like it is now.</p>
+  </div>
+  <div class="card expert-only">
+    <h3>📝 Description</h3>
+    <input id="ai-desc" placeholder="general.description">
+    <p class="hint">Creativity is implemented by scaling <code>output_norm.weight</code> (and output biases) by 1/T – equivalent to baking a sampling temperature T into the weights.</p>
+  </div>
+  <div class="actions"><button class="primary big" id="apply-style">✨ Make the magic!</button></div>
+</section>
+
+<!-- ======================= 3. TEACH ======================= -->
+<section id="step-teach" class="step">
+  <h1>Teach it <span class="hl">new things</span> 📚</h1>
+  <div id="ml-missing" class="card warn hidden">
+    <h3>🚀 Teaching needs superpowers</h3>
+    <p>Teaching an AI needs some extra tools (PyTorch). It's a one-time download of about 1–3&nbsp;GB.</p>
+    <button class="primary" id="install-ml">🚀 Install superpowers</button>
+  </div>
+  <div class="card">
+    <h3>🃏 Flash cards</h3>
+    <p class="muted">Write what someone might say, and what your AI should answer. More cards = smarter AI!</p>
+    <div id="cards"></div>
+    <div class="row">
+      <button id="add-card">➕ Add a card</button>
+      <button class="ghost" id="idea-cards">💡 Give me ideas</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>📄 …or feed it a whole file</h3>
+    <p class="muted">A story (<code>.txt</code>), a table of questions &amp; answers (<code>.csv</code>), or chat data (<code>.jsonl</code>).</p>
+    <div id="data-drop" class="dropzone small"><b>Drop a file here</b> or click to choose<input type="file" id="data-input" hidden accept=".txt,.md,.csv,.tsv,.json,.jsonl"></div>
+    <div id="data-files"></div>
+  </div>
+  <div class="card">
+    <h3>⏰ How long should it study?</h3>
+    <div class="grid presets">
+      <label class="pick"><input type="radio" name="preset" value="quick"><span>😴<b>Quick nap</b><small>A couple of minutes</small></span></label>
+      <label class="pick"><input type="radio" name="preset" value="normal" checked><span>🛏️<b>Good night's sleep</b><small>Best for most things</small></span></label>
+      <label class="pick"><input type="radio" name="preset" value="deep"><span>📚<b>Big study session</b><small>Remembers the most</small></span></label>
+    </div>
+    <div class="expert-only grid4">
+      <label>Learning rate<input id="t-lr" placeholder="auto"></label>
+      <label>LoRA rank<input id="t-rank" placeholder="auto"></label>
+      <label>Epochs<input id="t-epochs" placeholder="auto"></label>
+      <label>Max tokens / example<input id="t-maxlen" placeholder="512"></label>
+    </div>
+  </div>
+  <div class="actions"><button class="primary big" id="start-train">🎓 Start learning!</button></div>
+  <div id="train-result" class="card hidden"></div>
+</section>
+
+<!-- ======================= 4. TALK ======================= -->
+<section id="step-talk" class="step">
+  <h1>Talk to <span class="hl" id="talk-name">your AI</span> 💬</h1>
+  <div class="chat card">
+    <div id="chat-log" class="chat-log"><div class="msg sys">Say hi! 👋</div></div>
+    <div class="chat-input">
+      <textarea id="chat-text" rows="1" placeholder="Type a message…"></textarea>
+      <button class="primary" id="chat-send">Send ➤</button>
+    </div>
+    <div class="chat-tools">
+      <label>🌡️ Creativity <input type="range" id="chat-temp" min="0" max="150" value="70"><span id="chat-temp-v">0.70</span></label>
+      <button class="ghost" id="chat-clear">🧹 New chat</button>
+      <span class="muted" id="chat-backend"></span>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 5. SAVE ======================= -->
+<section id="step-save" class="step">
+  <h1>Your AI is <span class="hl">ready</span>! 🎁</h1>
+  <div class="card" id="save-card"></div>
+  <div class="card">
+    <h3>📱 Use it in other apps</h3>
+    <div class="howto">
+      <div><b>LM Studio</b><p>Drag the file into LM Studio's <i>My Models</i> folder, then pick it and chat.</p></div>
+      <div><b>Ollama</b><p>Make a file called <code>Modelfile</code> with:</p><pre id="ollama-snippet"></pre><p>then run <code>ollama create my-ai -f Modelfile</code></p></div>
+      <div><b>llama.cpp</b><pre id="llamacpp-snippet"></pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= LAB ======================= -->
+<section id="step-lab" class="step">
+  <h1>🔬 The Lab <small class="muted">for ML engineers</small></h1>
+  <div class="lab-grid">
+    <div class="card">
+      <h3>🧾 Metadata</h3>
+      <input id="meta-filter" placeholder="Filter keys…">
+      <div id="meta-table" class="table-wrap"></div>
+      <div class="row"><input id="meta-new-key" placeholder="new.key"><input id="meta-new-val" placeholder="value"><button id="meta-add">Add/Set</button></div>
+    </div>
+    <div class="card">
+      <h3>🧮 Tensors</h3>
+      <input id="tensor-filter" placeholder="Filter tensors… (e.g. blk.0.)">
+      <div id="tensor-table" class="table-wrap"></div>
+      <div id="tensor-stats"></div>
+    </div>
+    <div class="card">
+      <h3>🔪 Weight surgery</h3>
+      <p class="muted">Operations run on de-quantized float32 values and are re-packed in the original type (K-quants → Q8_0). Patterns are globs, e.g. <code>blk.*.ffn_down.weight</code>.</p>
+      <div id="ops"></div>
+      <button id="add-op">➕ Add operation</button>
+    </div>
+    <div class="card">
+      <h3>✂️ Remove layers</h3>
+      <p class="muted">Click blocks to drop them (tensors are renumbered and <code>block_count</code> + per-layer arrays updated).</p>
+      <div id="layers" class="layers"></div>
+    </div>
+    <div class="card">
+      <h3>🧪 Brain blender</h3>
+      <p class="muted">Linear-interpolate every tensor with another model of the same architecture &amp; shape.</p>
+      <div class="row"><input id="blend-path" placeholder="/path/to/other.gguf"><button id="blend-pick">Choose…</button></div>
+      <div class="dial"><span>This brain</span><input type="range" id="blend-ratio" min="0" max="100" value="0"><span>Other brain</span></div>
+      <p class="hint" id="blend-hint">0% other</p>
+    </div>
+    <div class="card">
+      <h3>🧩 Chat template (Jinja)</h3>
+      <textarea id="tpl-text" rows="8" spellcheck="false" class="mono"></textarea>
+      <label class="inline"><input type="checkbox" id="tpl-replace"> Replace template with the text above</label>
+    </div>
+  </div>
+  <div class="actions"><button class="primary big" id="lab-apply">⚗️ Apply lab changes → new file</button></div>
+  <div class="card"><h3>📜 Log</h3><pre id="log" class="log"></pre></div>
+</section>
+</main>
+
+<!-- progress overlay -->
+<div id="overlay" class="overlay hidden">
+  <div class="overlay-box">
+    <div class="spinner-brain" id="ov-emoji">🧠</div>
+    <h2 id="ov-title">Working…</h2>
+    <div class="bar"><div id="ov-bar"></div></div>
+    <p id="ov-msg" class="muted">Starting…</p>
+    <canvas id="ov-chart" width="420" height="80" class="hidden"></canvas>
+    <button class="ghost" id="ov-cancel">✋ Stop</button>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<canvas id="confetti"></canvas>
+<script src="app.js"></script>
+</body>
+</html>

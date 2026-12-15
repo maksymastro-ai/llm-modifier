@@ -1,0 +1,101 @@
+name: Build desktop apps
+
+# Push a tag like v1.0.0 to build + publish a GitHub Release,
+# or run it by hand from the Actions tab to just get the files.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            asset: LLM-Modifier-Windows-x64.zip
+          - os: macos-14
+            label: macOS (Apple Silicon)
+            asset: LLM-Modifier-macOS-AppleSilicon.zip
+          - os: ubuntu-22.04
+            label: Linux
+            asset: LLM-Modifier-Linux-x64.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyTorch (CPU build on Linux/Windows keeps the download small)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            pip install torch
+          else
+            pip install torch --index-url https://download.pytorch.org/whl/cpu
+          fi
+      - name: Install dependencies
+        run: pip install -r requirements.txt pyinstaller pytest jinja2
+
+      - name: Quick tests
+        run: python -m pytest -q tests/test_gguf_tools.py
+
+      - name: Build app
+        run: python packaging/build.py
+
+      - name: Smoke test the built app
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            BIN="dist/LLM Modifier.app/Contents/MacOS/LLM Modifier"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            BIN="dist/LLM Modifier/LLM Modifier.exe"
+          else
+            BIN="dist/LLM Modifier/LLM Modifier"
+          fi
+          export LLM_MODIFIER_HOME="$PWD/smoke-home"
+          "$BIN" --no-open --port 8777 > app.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 90); do
+            cat app.log smoke-home/llm-modifier.log 2>/dev/null | grep -q "running at" && break; sleep 2
+          done
+          LOG=$(cat app.log smoke-home/llm-modifier.log 2>/dev/null)
+          echo "$LOG"
+          curl -sf http://127.0.0.1:8777/ | grep -q "LLM Modifier"
+          TOKEN=$(echo "$LOG" | grep -o 't=[^ ]*' | head -1 | cut -d= -f2 | tr -d '\r')
+          curl -sf -X POST http://127.0.0.1:8777/api/status -H "X-Token: $TOKEN" -d '{}' | tee status.json
+          grep -q '"available": true' status.json
+          kill $PID 2>/dev/null || true
+          if [ "$RUNNER_OS" = "Windows" ]; then taskkill //F //IM "LLM Modifier.exe" || true; fi
+
+      - name: Package
+        shell: bash
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -c -k --sequesterRsrc --keepParent "LLM Modifier.app" "../${{ matrix.asset }}"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "../${{ matrix.asset }}" "LLM Modifier"
+          else
+            tar czf "../${{ matrix.asset }}" "LLM Modifier"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          retention-days: 14
+
+      - name: Publish to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.asset }}
+          generate_release_notes: true

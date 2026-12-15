@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-modifier"
+dynamic = ["version"]
+description = "Make your own AI: open a GGUF model, give it a personality, teach it, edit its weights. So easy a 5-year-old can do it."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["gguf>=0.17", "numpy>=1.26", "certifi", "pywebview>=5.0"]
+
+[project.optional-dependencies]
+train = ["torch>=2.2", "transformers>=4.46", "peft>=0.13", "accelerate", "sentencepiece", "protobuf"]
+fast-chat = ["llama-cpp-python"]
+dev = ["pytest", "jinja2"]
+
+[project.scripts]
+llm-modifier = "llm_modifier.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "llm_modifier.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["llm_modifier*"]
+
+[tool.setuptools.package-data]
+llm_modifier = ["ui/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
