@@ -46,6 +46,12 @@ else:
     for pkg in ("torch", "transformers", "peft", "accelerate", "tokenizers", "safetensors", "huggingface-hub",
                 "numpy", "tqdm", "regex", "requests", "packaging", "filelock", "pyyaml", "protobuf"):
         args += ["--copy-metadata", pkg]
-    args += ["--hidden-import", "llm_modifier.training", "--hidden-import", "llm_modifier.chat"]
+    # packages that ship data files or read their own metadata at import time (e.g. peft -> kernels)
+    import importlib.util
+    for pkg in ("kernels", "psutil", "huggingface_hub", "jinja2"):
+        if importlib.util.find_spec(pkg) is not None:
+            args += ["--collect-all", pkg, "--copy-metadata", pkg]
+    args += ["--hidden-import", "llm_modifier.training", "--hidden-import", "llm_modifier.chat",
+             "--hidden-import", "llm_modifier.ablation"]
 
 PyInstaller.__main__.run(args)
