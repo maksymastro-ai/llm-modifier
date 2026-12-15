@@ -486,6 +486,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--no-open", action="store_true", help="just run the server and print the URL")
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--version", action="version", version=__version__)
+    ap.add_argument("--self-check", action="store_true", help="import every component, print problems and exit")
     args = ap.parse_args(argv)
 
     HOME.mkdir(parents=True, exist_ok=True)
@@ -493,6 +494,20 @@ def main(argv: list[str] | None = None) -> None:
         logf = open(HOME / "llm-modifier.log", "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or logf
         sys.stderr = sys.stderr or logf
+
+    if args.self_check:
+        import importlib
+        ok = True
+        for mod in ("numpy", "gguf", "torch", "transformers", "peft", "accelerate", "llm_modifier.training",
+                    "llm_modifier.ablation", "webview"):
+            try:
+                importlib.import_module(mod)
+                print(f"ok    {mod}", flush=True)
+            except Exception:  # noqa: BLE001
+                ok = False
+                print(f"FAIL  {mod}\n{traceback.format_exc()}", flush=True)
+        sys.exit(0 if ok else 1)
+
     httpd, url = serve(args.port)
     print(f"LLM Modifier {__version__} is running at {url}", flush=True)
     print(f"Models are stored in: {HOME}", flush=True)

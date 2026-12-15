@@ -61,6 +61,9 @@ jobs:
             BIN="dist/LLM Modifier/LLM Modifier"
           fi
           export LLM_MODIFIER_HOME="$PWD/smoke-home"
+          mkdir -p smoke-home
+          "$BIN" --self-check > selfcheck.log 2>&1 || { cat selfcheck.log smoke-home/llm-modifier.log 2>/dev/null; exit 1; }
+          cat selfcheck.log smoke-home/llm-modifier.log 2>/dev/null || true
           "$BIN" --no-open --port 8777 > app.log 2>&1 &
           PID=$!
           LOG=""

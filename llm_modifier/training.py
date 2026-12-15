@@ -40,15 +40,17 @@ def ml_status() -> dict[str, Any]:
     if _ML_CACHE.get("available"):
         return _ML_CACHE
     missing = []
+    errors = {}
     for mod in ("torch", "transformers", "peft"):
         try:
             __import__(mod)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             missing.append(mod)
+            errors[mod] = f"{type(exc).__name__}: {exc}"
     device = None
     if not missing:
         device = pick_device()
-    _ML_CACHE.update({"available": not missing, "missing": missing, "device": device})
+    _ML_CACHE.update({"available": not missing, "missing": missing, "errors": errors, "device": device})
     return dict(_ML_CACHE)
 
 
