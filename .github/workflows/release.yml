@@ -5,6 +5,7 @@ name: Build desktop apps
 on:
   push:
     tags: ["v*"]
+    branches: ["claude/**"]  # TEMP: verify builds
   workflow_dispatch:
 
 permissions:
