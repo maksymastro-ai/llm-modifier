@@ -71,9 +71,11 @@ jobs:
             sleep 2
           done
           echo "$LOG"
-          curl -sf http://127.0.0.1:8777/ | grep -q "LLM Modifier"
+          curl -sf -o index.html http://127.0.0.1:8777/
+          grep -q "LLM Modifier" index.html
           [[ $LOG =~ \?t=([A-Za-z0-9_-]+) ]] && TOKEN=${BASH_REMATCH[1]}
-          curl -sf -X POST http://127.0.0.1:8777/api/status -H "X-Token: $TOKEN" -d '{}' | tee status.json
+          curl -sf -o status.json -X POST http://127.0.0.1:8777/api/status -H "X-Token: $TOKEN" -d '{}'
+          cat status.json
           grep -q '"available": true' status.json
           kill $PID 2>/dev/null || true
           if [ "$RUNNER_OS" = "Windows" ]; then taskkill //F //IM "LLM Modifier.exe" || true; fi

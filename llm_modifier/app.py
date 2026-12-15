@@ -478,7 +478,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.stderr = sys.stderr or logf
     httpd, url = serve(args.port)
     print(f"LLM Modifier {__version__} is running at {url}", flush=True)
-    print(f"Your AIs live in: {HOME}", flush=True)
+    print(f"Models are stored in: {HOME}", flush=True)
 
     if not args.browser and not args.no_open:
         try:
