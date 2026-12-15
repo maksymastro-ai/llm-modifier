@@ -123,3 +123,68 @@ def test_metadata_edit_and_stats(tiny, tmp_path):
     assert "llama.per_layer_thing" not in meta
     s = gt.tensor_stats(out, "blk.0.attn_q.weight")
     assert abs(s["std"] - 0.05) < 0.01 and sum(s["hist"]) == 64 * 64
+
+
+def test_layer_order_duplicate_and_reorder(tiny, tmp_path):
+    out = str(tmp_path / "out.gguf")
+    gt.apply_edits(tiny, out, gt.EditPlan.from_dict({"layer_order": "0-2, 1-3"}))
+    info = gt.inspect_model(out)
+    assert info["n_layers"] == 6  # [0, 1, 2, 1, 2, 3]
+    # new block 3 is a copy of old block 1, new block 5 of old block 3
+    assert np.array_equal(weights(tiny, "blk.1.ffn_up.weight"), weights(out, "blk.3.ffn_up.weight"))
+    assert np.array_equal(weights(tiny, "blk.3.attn_q.weight"), weights(out, "blk.5.attn_q.weight"))
+    per_layer = next(m for m in info["metadata"] if m["key"] == "llama.per_layer_thing")
+    assert per_layer["value"]["length"] == 6 and per_layer["value"]["head"] == [0, 1, 2, 1, 2, 3]
+    assert gt.parse_layer_spec("3-1,5") == [3, 2, 1, 5]
+
+
+def test_merge_methods(tmp_path):
+    a = make_tiny_gguf(str(tmp_path / "a.gguf"), seed=1, quant=False)
+    b = make_tiny_gguf(str(tmp_path / "b.gguf"), seed=2, quant=False)
+    base = make_tiny_gguf(str(tmp_path / "base.gguf"), seed=3, quant=False)
+    out = str(tmp_path / "slerp.gguf")
+    gt.apply_edits(a, out, gt.EditPlan(blend_path=b, blend_ratio=0.5, blend_method="slerp"))
+    wa, wb, wo = (weights(p, "blk.0.attn_v.weight").reshape(-1) for p in (a, b, out))
+    # slerp of two near-orthogonal vectors keeps the norm instead of shrinking it like linear does
+    assert np.linalg.norm(wo) > np.linalg.norm((wa + wb) / 2) * 1.2
+    out2 = str(tmp_path / "diff.gguf")
+    gt.apply_edits(a, out2, gt.EditPlan(blend_path=b, blend_ratio=1.0, blend_method="add_difference",
+                                        blend_base_path=base))
+    wbase, wo2 = weights(base, "blk.0.attn_v.weight").reshape(-1), weights(out2, "blk.0.attn_v.weight").reshape(-1)
+    assert np.allclose(wo2, wa + (wb - wbase), atol=2e-3)
+
+
+def test_convert_types(tiny, tmp_path):
+    out = str(tmp_path / "out.gguf")
+    gt.apply_edits(tiny, out, gt.EditPlan.from_dict({"tensor_ops": [
+        {"pattern": "blk.0.*", "op": "to_f16"}, {"pattern": "blk.1.attn_q.weight", "op": "to_q4_0"}]}))
+    types = {t["name"]: t["type"] for t in gt.inspect_model(out)["tensors"]}
+    assert types["blk.0.attn_q.weight"] == "F16"
+    assert types["blk.0.attn_norm.weight"] == "F32"   # 1-D tensors stay F32
+    assert types["blk.1.attn_q.weight"] == "Q4_0"
+    assert types["blk.2.attn_q.weight"] == "Q8_0"
+    assert np.allclose(weights(tiny, "blk.0.attn_q.weight"), weights(out, "blk.0.attn_q.weight"), atol=1e-2)
+
+
+def test_ablation_projects_direction_out(tiny, tmp_path):
+    from llm_modifier import ablation
+    rng = np.random.default_rng(5)
+    r = rng.standard_normal(64).astype(np.float32)
+    r /= np.linalg.norm(r)
+    fns, _ = ablation.ablation_fns(tiny, r, 1.0, include_embeddings=True)
+    assert "blk.0.attn_output.weight" in fns and "blk.3.ffn_down.weight" in fns
+    assert "token_embd.weight" in fns  # not tied: the tiny model has its own output.weight
+    out = str(tmp_path / "abl.gguf")
+    gt.apply_edits(tiny, out, gt.EditPlan(), tensor_fns=fns)
+    for name in ("blk.0.attn_output.weight", "blk.2.ffn_down.weight"):
+        before, after = weights(tiny, name), weights(out, name)
+        assert abs(r @ before).max() > 0.05          # the direction was there…
+        assert abs(r @ after).max() < 0.02           # …and is gone (up to Q8_0 rounding)
+    emb = weights(out, "token_embd.weight")
+    assert abs(emb @ r).max() < 0.01
+    # amplification makes it stronger
+    fns2, _ = ablation.ablation_fns(tiny, r, -1.0, include_embeddings=False)
+    out2 = str(tmp_path / "amp.gguf")
+    gt.apply_edits(tiny, out2, gt.EditPlan(), tensor_fns=fns2)
+    assert np.allclose(r @ weights(out2, "blk.0.attn_output.weight"),
+                       2 * (r @ weights(tiny, "blk.0.attn_output.weight")), atol=0.02)

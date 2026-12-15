@@ -312,6 +312,23 @@ def api(route: str, body: dict[str, Any]) -> Any:  # noqa: C901 - a simple route
             job.set(1.0, "Training finished.")
             return res
         return run_job("train", work).to_dict()
+    if route == "ablate":
+        src = body["path"]
+        settings = dict(body.get("settings", {}))
+        name = settings.get("name") or gt.inspect_model(src, include_tensors=False)["name"]
+        suffix = "amplified" if settings.get("action") == "amplify" else "ablated"
+        dst = unique_path(MY_AIS, slug(f"{name}-{suffix}"))
+
+        def work(job: Job):
+            from .ablation import run
+            CHAT.unload()
+            res = run(src, str(dst), dict(settings, name=name), job.set, lambda: job.cancelled, job.log)
+            job.set(1.0, "Done.")
+            return res
+        return run_job("ablate", work).to_dict()
+    if route == "ablation-presets":
+        from .ablation import HARMLESS_PROMPTS, REFUSAL_PROMPTS
+        return {"refusal": REFUSAL_PROMPTS, "harmless": HARMLESS_PROMPTS}
     if route == "download":
         url = body["url"]
         if not url.startswith("https://"):

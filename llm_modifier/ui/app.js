@@ -427,6 +427,7 @@ function addMsg(cls, text) {
 }
 $("#chat-temp").oninput = () => ($("#chat-temp-v").textContent = (+$("#chat-temp").value / 100).toFixed(2));
 $("#chat-clear").onclick = resetChat;
+$("#chat-sys-toggle").onclick = () => $("#chat-sys-row").classList.toggle("hidden");
 $("#chat-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
 $("#chat-send").onclick = sendChat;
 
@@ -441,7 +442,9 @@ async function sendChat() {
   const bubble = addMsg("bot typing", "");
   const timer = setTimeout(() => { if (!bubble.textContent) bubble.textContent = "Loading the model, the first reply takes a moment…"; }, 1200);
   try {
-    const job = await api("chat-send", { path: state.model.path, messages: state.chat, temperature: +$("#chat-temp").value / 100 });
+    const sys = $("#chat-sys").value.trim();
+    const messages = sys ? [{ role: "system", content: sys }, ...state.chat] : state.chat;
+    const job = await api("chat-send", { path: state.model.path, messages, temperature: +$("#chat-temp").value / 100, max_tokens: +$("#chat-max").value || 300 });
     job.onPartial = (t) => { bubble.textContent = t; $("#chat-log").scrollTop = $("#chat-log").scrollHeight; };
     const res = await runJob(job, { silent: true });
     bubble.textContent = res.text || "(no reply)";
@@ -533,7 +536,11 @@ function renderTensors() {
 }
 $("#tensor-filter").oninput = renderTensors;
 
-const OPS = { scale: "Multiply by", add: "Add", noise: "Add noise (× std)", prune: "Prune smallest (0–1)", clamp: "Clamp to ±", zero: "Set to zero" };
+const OPS = {
+  scale: "Multiply by", add: "Add", noise: "Add noise (× std)", prune: "Prune smallest (0–1)", clamp: "Clamp to ±", zero: "Set to zero",
+  to_f32: "Store as F32", to_f16: "Store as F16", to_bf16: "Store as BF16", to_q8_0: "Store as Q8_0",
+  to_q5_1: "Store as Q5_1", to_q5_0: "Store as Q5_0", to_q4_1: "Store as Q4_1", to_q4_0: "Store as Q4_0",
+};
 function renderOps() {
   const el = $("#ops");
   el.innerHTML = state.labOps.map((o, i) => `<div class="op" data-i="${i}">
@@ -559,6 +566,11 @@ function renderLayers() {
   }));
 }
 $("#blend-ratio").oninput = () => ($("#blend-hint").textContent = `${$("#blend-ratio").value}% other model`);
+$("#blend-method").onchange = () => $("#blend-base-row").classList.toggle("hidden", $("#blend-method").value !== "add_difference");
+$("#blend-base-pick").onclick = async () => {
+  const p = await pickFile("model");
+  if (p === null) toast("Type the full path to the base .gguf file."); else if (p) $("#blend-base").value = p;
+};
 $("#blend-pick").onclick = async () => {
   const p = await pickFile("model");
   if (p === null) toast("Type the full path to the other .gguf file."); else if (p) $("#blend-path").value = p;
@@ -571,19 +583,81 @@ $("#lab-apply").onclick = async () => {
     tensor_ops: state.labOps.filter((o) => o.pattern),
     remove_layers: [...state.removeLayers],
   };
+  const order = $("#layer-order").value.trim();
+  if (order) plan.layer_order = order;
   const ratio = +$("#blend-ratio").value / 100;
-  if (ratio > 0 && $("#blend-path").value.trim()) { plan.blend_path = $("#blend-path").value.trim(); plan.blend_ratio = ratio; }
+  if (ratio > 0 && $("#blend-path").value.trim()) {
+    plan.blend_path = $("#blend-path").value.trim(); plan.blend_ratio = ratio; plan.blend_method = $("#blend-method").value;
+    if (plan.blend_method === "add_difference") plan.blend_base_path = $("#blend-base").value.trim();
+  }
   if ($("#tpl-replace").checked) plan.chat_template = $("#tpl-text").value;
-  const nothing = !Object.keys(plan.metadata_set).length && !plan.metadata_remove.length && !plan.tensor_ops.length && !plan.remove_layers.length && !plan.blend_path && plan.chat_template === undefined;
+  const nothing = !Object.keys(plan.metadata_set).length && !plan.metadata_remove.length && !plan.tensor_ops.length && !plan.remove_layers.length && !plan.layer_order && !plan.blend_path && plan.chat_template === undefined;
   if (nothing) return toast("No changes to apply.");
   try {
     log("apply " + JSON.stringify(plan));
     const job = await api("apply", { path: state.model.path, plan });
     const res = await runJob(job, { title: "Applying changes" });
-    log(`-> ${res.path} (${res.changed_tensors} tensors changed, layers removed: ${res.removed_layers.join(",") || "none"})`);
+    log(`-> ${res.path} (${res.changed_tensors} tensors changed, ${res.n_layers} layers)`);
     await useBrain(res.path);
-    $("#tpl-replace").checked = false; $("#blend-ratio").value = 0; $("#blend-hint").textContent = "0% other model";
+    $("#tpl-replace").checked = false; $("#blend-ratio").value = 0; $("#blend-hint").textContent = "0% other model"; $("#layer-order").value = "";
     renderLab();
+  } catch (e) { toast(e.message, true); log("ERROR " + e.message); }
+};
+
+/* direction ablation ------------------------------------------------------ */
+const ablMode = () => $("input[name=abl-mode]:checked").value;
+$$("input[name=abl-mode]").forEach((r) => (r.onchange = () => $("#abl-custom").classList.toggle("hidden", ablMode() !== "custom")));
+$("#abl-strength").oninput = () => ($("#abl-strength-v").textContent = (+$("#abl-strength").value / 100).toFixed(2));
+$("#abl-show").onclick = async () => {
+  const p = await api("ablation-presets");
+  $("#abl-result").innerHTML = `<div class="abl-out"><div class="panel-title">Built-in prompt sets</div>
+    <p class="help">Set A (requests models often decline) and set B (matching harmless requests). Only used to locate the direction.</p>
+    <div class="abl-sets"><ol class="prompt-list">${p.refusal.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    <ol class="prompt-list">${p.harmless.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div></div>`;
+};
+function drawScores(scores, chosen) {
+  const c = $("#abl-scores"), g = c.getContext("2d");
+  c.width = c.clientWidth * 2; c.height = 220;
+  const W = c.width, H = c.height, n = scores.length, mx = Math.max(...scores, 1e-9), w = W / n;
+  g.clearRect(0, 0, W, H);
+  scores.forEach((v, i) => {
+    const h = (v / mx) * (H - 30);
+    g.fillStyle = i === chosen ? "#ff6a00" : "#000";
+    g.fillRect(i * w + 2, H - h, w - 4, h);
+  });
+  g.fillStyle = "#000"; g.font = "bold 20px 'JetBrains Mono', monospace";
+  g.fillText("separation per layer · orange = source layer", 10, 22);
+}
+$("#abl-run").onclick = async () => {
+  if (!state.model) return;
+  await refreshML();
+  if (!state.status.ml.available) return toast("Install the training tools on the Teach page first.", true);
+  const lines = (id) => $(id).value.split("\n").map((x) => x.trim()).filter(Boolean);
+  const settings = {
+    mode: ablMode(),
+    action: $("input[name=abl-action]:checked").value,
+    strength: +$("#abl-strength").value / 100,
+    layer: $("#abl-layer").value.trim() || null,
+    embeddings: $("#abl-emb").checked,
+    name: state.model.name,
+  };
+  const range = $("#abl-range").value.trim();
+  if (range) { const m = /^(\d+)\s*-\s*(\d+)$/.exec(range); if (!m) return toast("Layer range must look like 4-20.", true); settings.layer_range = [+m[1], +m[2]]; }
+  if (settings.mode === "custom") {
+    settings.prompts_a = lines("#abl-a"); settings.prompts_b = lines("#abl-b");
+    if (settings.prompts_a.length < 2 || settings.prompts_b.length < 2) return toast("Give at least 2 prompts in each set.", true);
+  }
+  try {
+    log("ablate " + JSON.stringify({ ...settings, prompts_a: settings.prompts_a?.length, prompts_b: settings.prompts_b?.length }));
+    const job = await api("ablate", { path: state.model.path, settings });
+    const res = await runJob(job, { title: settings.action === "amplify" ? "Amplifying direction" : "Ablating direction" });
+    await useBrain(res.path, { quiet: true });
+    renderLab();
+    $("#abl-result").innerHTML = `<div class="abl-out"><div class="panel-title">Saved</div>
+      <p class="help">Direction from layer ${res.layer} · strength ${res.strength.toFixed(2)} · ${res.edited} tensors edited · ${Math.round(res.seconds)} s. Try it in Chat.</p>
+      <canvas id="abl-scores"></canvas><div class="row"><button class="btn" onclick="resetChat();go('talk')">Open chat</button></div></div>`;
+    drawScores(res.scores, res.layer);
+    log(`-> ${res.path}`);
   } catch (e) { toast(e.message, true); log("ERROR " + e.message); }
 };
 

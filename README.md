@@ -10,7 +10,7 @@ Windows, macOS and Linux. Runs locally. Free and open source (MIT).
 
 ## Why
 
-Customising a language model usually means Python scripts, conversion tools and a lot of reading. LLM Modifier puts the common tasks behind a five-step interface that anyone can follow, including children. A separate **Advanced mode** exposes the low-level tools for ML engineers.
+Customising a language model usually means Python scripts, conversion tools and a lot of reading. LLM Modifier puts the common tasks behind a simple five-step interface, and gives you full low-level control in **Advanced mode**.
 
 ## Features
 
@@ -24,12 +24,14 @@ Customising a language model usually means Python scripts, conversion tools and 
 
 **Advanced mode (Model lab)**
 
-- Metadata editor: edit, add or remove any GGUF key
-- Tensor browser with shape, quantization type, statistics and histogram
-- Weight operations by glob pattern: multiply, add, noise, prune, clamp, zero
-- Layer removal with automatic renumbering
-- Linear merge of two models with the same architecture
-- Chat template editor, plus training hyperparameters (learning rate, LoRA rank, epochs, sequence length)
+- **Direction ablation ("abliteration")**: find the activation direction that separates two prompt sets and project it out of the weights, or amplify it. Ships with a refusal preset; custom mode works for any concept (tone, sentiment, language, style…). Shows per-layer separation, with control over source layer, target layers, strength and embeddings
+- **Layer surgery**: remove, duplicate and reorder transformer blocks with an order string such as `0-15, 8-23` (depth up-scaling / "frankenmerges")
+- **Model merging**: linear, SLERP, and add-difference (task arithmetic: `this + t·(other − base)`)
+- **Weight operations** by glob pattern: multiply, add, noise, prune, clamp, zero
+- **Re-quantize** any tensors to F32, F16, BF16, Q8_0, Q5_1, Q5_0, Q4_1 or Q4_0
+- **Metadata editor**: edit, add or remove any GGUF key
+- **Tensor browser** with shape, quantization type, statistics and histogram
+- **Chat template editor**, training hyperparameters (learning rate, LoRA rank, epochs, sequence length), and per-conversation system prompt and reply length
 
 Every change is written to a **new file** in `~/LLM Modifier/my-models/`. The original model is never modified.
 
@@ -38,6 +40,7 @@ Every change is written to a **new file** in `~/LLM Modifier/my-models/`. The or
 <img src="docs/screenshot-teach.png" width="425" alt="Teach">
 <img src="docs/screenshot-training.png" width="425" alt="Training in progress">
 <img src="docs/screenshot-lab.png" width="425" alt="Model lab">
+<img src="docs/screenshot-ablation.png" width="425" alt="Direction ablation">
 </p>
 
 ## Install
@@ -96,7 +99,11 @@ The app is a small Python program: a local HTTP server (standard library only) a
 3. Instead of converting back with `convert_hf_to_gguf.py`, every LoRA delta `ΔW = B·A·α/r` is added directly onto the matching tensor in the original GGUF. Names are mapped with gguf-py's `TensorNameMap`. The layout (identity, llama Q/K rotary permutation, or transpose) is detected by comparing the base weights numerically. The tokenizer, metadata and all other tensors stay identical.
 4. The test suite checks that the reloaded GGUF produces the same output as the trained in-memory model.
 
-**Layer removal** renumbers `blk.N.*` tensors, updates `{arch}.block_count`, and trims per-layer metadata arrays.
+**Direction ablation.** Both prompt sets are run through the model (with its chat template), and the residual-stream activation at the last prompt token is recorded for every layer. The unit vector `r = normalize(mean_A − mean_B)` is taken from the layer with the clearest separation in the middle of the network (or a layer you choose). Every matrix that writes into the residual stream (`attn_output`, `ffn_down`, MoE `ffn_down_exps`/`ffn_down_shexp`, their biases, and optionally `token_embd`) is updated as `W ← W − s·r(rᵀW)`. With `s = 1` the model can no longer write along `r`; a negative `s` amplifies it. This follows Arditi et al., 2024, *Refusal in Language Models Is Mediated by a Single Direction*. Tied embeddings are left alone, because changing them would also change the output layer. Models with post-sublayer norms (e.g. Gemma 2/3) rescale channels after these matrices, so the removal is approximate there.
+
+**Layer surgery** builds the new block list from your order string, copies `blk.N.*` tensors into their new positions, updates `{arch}.block_count`, and reorders per-layer metadata arrays.
+
+**Merging.** SLERP interpolates each tensor on the sphere and falls back to linear interpolation for near-parallel tensors. Add-difference needs a third "base" model and adds the fine-tuning delta of the other model to this one.
 
 **Chat** uses `llama-cpp-python` when installed (`pip install llama-cpp-python`, much faster), and Transformers otherwise.
 
@@ -107,8 +114,9 @@ The app is a small Python program: a local HTTP server (standard library only) a
 ```
 llm_modifier/
   app.py          HTTP API, background jobs, desktop window
-  gguf_tools.py   inspect, edit, personality, creativity, layer removal, merging
+  gguf_tools.py   inspect, edit, personality, creativity, layer surgery, merging, re-quantization
   training.py     LoRA training and merging deltas back into the GGUF
+  ablation.py     direction finding and ablation / amplification
   datasets.py     examples, txt, csv/tsv, json/jsonl (Alpaca, ShareGPT, OpenAI chat)
   chat.py         chat engine (llama-cpp-python or Transformers)
   ui/             index.html, style.css, app.js (no build step)
@@ -138,7 +146,7 @@ Pull requests are welcome. Some ideas: more personality presets, UI translations
 
 ## Responsible use
 
-You're responsible for what you build and share. Follow the license of the model you start from (Llama, Qwen and Gemma each have their own terms), and don't use this tool to build models meant to harm people.
+LLM Modifier gives you full control over open-weight models, including removing behaviours such as refusals. That control comes with responsibility: you are accountable for what you build, run and share. Follow the license and acceptable-use policy of the model you start from (Llama, Qwen and Gemma each have their own terms), label modified models honestly when you publish them, and don't use this tool to build or distribute models intended to cause harm.
 
 ## License
 

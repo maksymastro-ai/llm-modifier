@@ -267,8 +267,11 @@ class EditPlan:
     metadata_remove: list[str] = field(default_factory=list)
     tensor_ops: list[TensorOp] = field(default_factory=list)
     remove_layers: list[int] = field(default_factory=list)
+    layer_order: list[int] | None = None  # new block order; may repeat or drop layers
     blend_path: str | None = None
     blend_ratio: float = 0.0            # 0 = only this model, 1 = only the other one
+    blend_method: str = "linear"        # linear | slerp | add_difference
+    blend_base_path: str | None = None  # for add_difference: out = this + ratio * (other - base)
     chat_template: str | None = None    # replace template entirely (expert)
 
     @classmethod
@@ -279,11 +282,37 @@ class EditPlan:
         plan = cls(**known)
         plan.tensor_ops = ops
         plan.remove_layers = sorted({int(x) for x in plan.remove_layers})
+        if isinstance(plan.layer_order, str):
+            plan.layer_order = parse_layer_spec(plan.layer_order) if plan.layer_order.strip() else None
+        elif plan.layer_order is not None:
+            plan.layer_order = [int(x) for x in plan.layer_order]
         return plan
 
     def touches_weights(self) -> bool:
-        return bool(self.tensor_ops or self.remove_layers or self.blend_path
+        return bool(self.tensor_ops or self.remove_layers or self.blend_path or self.layer_order
                     or abs(self.creativity - 1.0) > 1e-6)
+
+
+def parse_layer_spec(spec: str) -> list[int]:
+    """'0-11, 8-19, 20' -> [0..11, 8..19, 20] (inclusive ranges, repeats allowed)."""
+    out: list[int] = []
+    for part in spec.replace(";", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            a, b = int(a), int(b)
+            out.extend(range(a, b + 1) if a <= b else range(a, b - 1, -1))
+        else:
+            out.append(int(part))
+    if not out:
+        raise GGUFError("The layer order is empty")
+    return out
+
+
+CONVERT_TYPES = {"to_f32": QT.F32, "to_f16": QT.F16, "to_bf16": QT.BF16, "to_q8_0": QT.Q8_0,
+                 "to_q5_1": QT.Q5_1, "to_q5_0": QT.Q5_0, "to_q4_1": QT.Q4_1, "to_q4_0": QT.Q4_0}
 
 
 def _apply_ops(arr: np.ndarray, ops: Iterable[TensorOp], name: str) -> np.ndarray:
@@ -306,6 +335,8 @@ def _apply_ops(arr: np.ndarray, ops: Iterable[TensorOp], name: str) -> np.ndarra
             arr = np.clip(arr, -lim, lim)
         elif op.op == "zero":
             arr = np.zeros_like(arr)
+        elif op.op in CONVERT_TYPES:
+            pass  # changes the storage type only (handled when planning the tensor)
         else:
             raise GGUFError(f"Unknown weight operation '{op.op}'")
     return arr.astype(np.float32, copy=False)
@@ -327,8 +358,10 @@ def _requantize(arr: np.ndarray, qt: QT) -> tuple[np.ndarray, QT]:
 
 def _out_nbytes_and_type(arr_shape: tuple[int, ...], n_elements: int, qt: QT) -> tuple[int, QT]:
     """Predict the size of a re-packed tensor without packing it."""
-    if qt in (QT.F32, QT.F16):
-        return n_elements * (4 if qt == QT.F32 else 2), qt
+    if len(arr_shape) < 2 or qt == QT.F32:  # 1-D tensors (norms, biases) always stay F32
+        return n_elements * 4, QT.F32
+    if qt == QT.F16:
+        return n_elements * 2, qt
     block, tsize = gguf.GGML_QUANT_SIZES[qt]
     try:
         # cheap probe: can this type be packed by gguf-py, and does the shape fit?
@@ -367,25 +400,28 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
     block_count = _field(reader, f"{arch}.block_count")
     endianess = reader.endianess
 
-    # ---- layer removal mapping ------------------------------------------------
-    layer_map: dict[int, int] = {}
+    # ---- layer order (remove / duplicate / reorder) ------------------------------
     removed = set(plan.remove_layers)
-    if removed:
+    order: list[int] | None = None
+    if plan.layer_order is not None or removed:
         if not block_count:
             raise GGUFError("This model doesn't say how many layers it has")
-        bad = [i for i in removed if i < 0 or i >= block_count]
+        if plan.layer_order is not None:
+            order = [i for i in plan.layer_order if i not in removed]
+        else:
+            order = [i for i in range(block_count) if i not in removed]
+        bad = sorted({i for i in list(removed) + order if i < 0 or i >= block_count})
         if bad:
             raise GGUFError(f"Layer(s) {bad} don't exist (the model has {block_count} layers: 0–{block_count - 1})")
-        if len(removed) >= block_count:
+        if not order:
             raise GGUFError("You can't remove every layer.")
-        j = 0
-        for i in range(block_count):
-            if i not in removed:
-                layer_map[i] = j
-                j += 1
+        if order == list(range(block_count)):
+            order = None
+    new_blocks = len(order) if order is not None else block_count
 
     # ---- blending partner ----------------------------------------------------
     other: dict[str, Any] = {}
+    base: dict[str, Any] = {}
     if plan.blend_path and plan.blend_ratio > 0:
         other_reader = open_reader(plan.blend_path)
         other_arch = _field(other_reader, "general.architecture")
@@ -397,8 +433,19 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
             if o is None or list(o.shape) != list(t.shape):
                 raise GGUFError(
                     f"The two models have different shapes (tensor {t.name}). "
-                    "Blending only works between models of the same family and size."
+                    "Merging only works between models of the same family and size."
                 )
+        if plan.blend_method not in ("linear", "slerp", "add_difference"):
+            raise GGUFError(f"Unknown merge method '{plan.blend_method}'")
+        if plan.blend_method == "add_difference":
+            if not plan.blend_base_path:
+                raise GGUFError("Add-difference needs a base model (the one the other model was fine-tuned from)")
+            base_reader = open_reader(plan.blend_base_path)
+            base = {t.name: t for t in base_reader.tensors}
+            for t in reader.tensors:
+                b = base.get(t.name)
+                if b is None or list(b.shape) != list(t.shape):
+                    raise GGUFError(f"The base model has a different shape (tensor {t.name}).")
 
     # ---- creativity → output scaling -----------------------------------------
     creativity_targets: set[str] = set()
@@ -428,8 +475,8 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
         overrides["general.description"] = plan.description
     if new_template is not None:
         overrides["tokenizer.chat_template"] = new_template
-    if removed:
-        overrides[f"{arch}.block_count"] = block_count - len(removed)
+    if order is not None:
+        overrides[f"{arch}.block_count"] = new_blocks
     overrides["general.source.modified_by"] = "LLM Modifier"
 
     seen: set[str] = set()
@@ -446,9 +493,9 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
             continue
         if key in overrides:
             value = _coerce(overrides[key], vtype, sub)
-        elif (removed and vtype == VT.ARRAY and key.startswith(f"{arch}.")
+        elif (order is not None and vtype == VT.ARRAY and key.startswith(f"{arch}.")
               and isinstance(value, list) and len(value) == block_count):
-            value = [v for i, v in enumerate(value) if i not in removed]  # per-layer arrays
+            value = [value[i] for i in order]  # per-layer arrays
         seen.add(key)
         writer.add_key_value(key, value, vtype, sub_type=sub)
     for key, value in overrides.items():
@@ -458,23 +505,34 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
         writer.add_key_value(key, value, vt, sub_type=sub)
 
     # ---- tensor plan -----------------------------------------------------------
-    jobs = []  # (out_name, reader_tensor, needs_float, out_qt)
+    jobs = []
+    by_layer: dict[int, list[Any]] = {}
+    plain: list[Any] = []
     for t in reader.tensors:
-        name = t.name
-        m = _BLK.match(name)
-        if m and removed:
-            idx = int(m.group(1))
-            if idx in removed:
-                continue
-            name = f"blk.{layer_map[idx]}.{m.group(2)}"
+        m = _BLK.match(t.name)
+        if m and order is not None:
+            by_layer.setdefault(int(m.group(1)), []).append(t)
+        else:
+            plain.append(t)
+    planned: list[tuple[str, Any]] = [(t.name, t) for t in plain]
+    if order is not None:
+        for j, i in enumerate(order):
+            for t in by_layer.get(i, []):
+                planned.append((f"blk.{j}.{_BLK.match(t.name).group(2)}", t))
+    for name, t in planned:
         ops = [o for o in plan.tensor_ops if o.matches(t.name) or o.matches(name)]
         qt = QT(t.tensor_type)
-        needs_float = bool(ops) or t.name in creativity_targets or bool(other) or t.name in tensor_fns
+        target = qt
+        for o in ops:
+            if o.op in CONVERT_TYPES:
+                target = CONVERT_TYPES[o.op]
+        needs_float = (bool(ops) or t.name in creativity_targets or bool(other)
+                       or t.name in tensor_fns or target != qt)
         if needs_float and qt in (QT.I8, QT.I16, QT.I32, QT.I64, QT.F64):
             needs_float = False  # leave integer tensors alone
         if needs_float:
             shape_np = tuple(int(x) for x in reversed(list(t.shape)))
-            nbytes, out_qt = _out_nbytes_and_type(shape_np, int(t.n_elements), qt)
+            nbytes, out_qt = _out_nbytes_and_type(shape_np, int(t.n_elements), target)
             if out_qt == QT.F32:
                 writer.add_tensor_info(name, shape_np, np.dtype(np.float32), nbytes)
             elif out_qt == QT.F16:
@@ -504,9 +562,8 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
         if needs_float:
             arr = tensor_as_float(t)
             if other:
-                b = tensor_as_float(other[t.name])
-                r = np.float32(plan.blend_ratio)
-                arr = arr * (np.float32(1) - r) + b * r
+                arr = _merge(arr, tensor_as_float(other[t.name]), plan.blend_ratio, plan.blend_method,
+                             tensor_as_float(base[t.name]) if base else None)
             if t.name in tensor_fns:
                 arr = np.asarray(tensor_fns[t.name](arr), dtype=np.float32)
             if t.name in creativity_targets:
@@ -527,7 +584,25 @@ def apply_edits(src: str, dst: str, plan: EditPlan, progress: ProgressFn | None 
     writer.close()
     progress(1.0, "Done!")
     return {"path": os.path.abspath(dst), "changed_tensors": changed,
-            "removed_layers": sorted(removed), "n_tensors": len(jobs)}
+            "removed_layers": sorted(set(range(block_count or 0)) - set(order)) if order is not None else [],
+            "n_layers": new_blocks, "n_tensors": len(jobs)}
+
+
+def _merge(a: np.ndarray, b: np.ndarray, r: float, method: str, base: np.ndarray | None) -> np.ndarray:
+    r32 = np.float32(r)
+    if method == "add_difference":
+        return a + r32 * (b - base)
+    if method == "slerp" and a.size > 1:
+        af, bf = a.reshape(-1).astype(np.float64), b.reshape(-1).astype(np.float64)
+        na, nb = np.linalg.norm(af), np.linalg.norm(bf)
+        if na > 0 and nb > 0:
+            cos = float(np.clip(np.dot(af, bf) / (na * nb), -1.0, 1.0))
+            theta = np.arccos(cos)
+            if theta > 1e-4:
+                s = np.sin(theta)
+                out = (np.sin((1 - r) * theta) / s) * af + (np.sin(r * theta) / s) * bf
+                return out.reshape(a.shape).astype(np.float32)
+    return a * (np.float32(1) - r32) + b * r32
 
 
 def _coerce(value: Any, vtype: VT, sub: VT | None) -> Any:

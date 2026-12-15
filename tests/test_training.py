@@ -62,3 +62,17 @@ def test_datasets(tmp_path):
                                 [str(tmp_path / f) for f in ("a.csv", "b.jsonl", "c.txt")])
     assert len(ex) == 1 + 2 + 2 + 1
     assert ex[3]["messages"][0]["content"] == "Add\n\n1+1"
+
+
+def test_ablation_end_to_end(tmp_path, vocab):
+    from llm_modifier import ablation
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    src = make_tiny_gguf(str(tmp_path / "base.gguf"), dim=128, n_layers=4, vocab_from=vocab)
+    dst = str(tmp_path / "abl.gguf")
+    res = ablation.run(src, dst, {"mode": "custom", "prompts_a": ["I am very angry!", "This is terrible!", "I hate it"],
+                                  "prompts_b": ["I am happy.", "This is lovely.", "I like it"], "strength": 1.0},
+                       lambda p, m: None, lambda: False, lambda s: None)
+    assert 0 <= res["layer"] < 4 and len(res["scores"]) == 4
+    assert res["edited"] == 8 + 1  # attn_output + ffn_down per layer, plus embeddings
+    model, tok = training.load_hf(dst, "cpu")  # still loads and runs
+    training.generate(model, tok, [{"role": "user", "content": "hi"}], max_new_tokens=3, temperature=0)

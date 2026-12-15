@@ -253,3 +253,20 @@ input[type=range]::-webkit-slider-runnable-track { height: 10px; background: var
 input[type=range]::-moz-range-track { height: 10px; background: var(--paper); border: var(--line); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 26px; margin-top: -10px; background: var(--orange); border: var(--line); box-shadow: 2px 2px 0 var(--black); border-radius: 0; }
 input[type=range]::-moz-range-thumb { width: 18px; height: 22px; background: var(--orange); border: var(--line); box-shadow: 2px 2px 0 var(--black); border-radius: 0; }
+
+/* ablation + misc */
+.abl-grid { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr; gap: 16px 20px; margin-top: 16px; align-items: end; }
+.abl-sets { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.abl-sets textarea { margin: 0; font: 13px var(--mono); }
+.segmented.compact { grid-template-columns: 1fr 1fr; max-width: none; margin-top: 0; box-shadow: none; border-width: 2px; }
+.segmented.compact label + label { border-left-width: 2px; }
+.segmented.compact span { padding: 8px 12px; }
+.segmented.compact b { font-size: 14px; }
+#abl-scores { width: 100%; height: 110px; border: var(--line); margin-top: 12px; }
+.abl-out { margin-top: 16px; border-top: var(--line); padding-top: 14px; }
+.prompt-list { columns: 2; font: 12px var(--mono); margin: 12px 0 0; padding-left: 18px; }
+.chat-sys { padding: 14px 22px 0; }
+.chat-sys textarea { margin: 0; font-size: 14px; }
+input.mini { width: 80px; padding: 4px 6px; font: 12px var(--mono); }
+@media (max-width: 900px) { .abl-grid, .abl-sets { grid-template-columns: 1fr; } }
+.segmented label { display: block; } .segmented span { height: 100%; }

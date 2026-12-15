@@ -153,6 +153,7 @@
     <h1>Chat with <span id="talk-name">your model</span></h1>
   </div>
   <div class="panel chat flush">
+    <div id="chat-sys-row" class="chat-sys hidden"><textarea id="chat-sys" rows="2" placeholder="Optional system prompt for this conversation. It replaces the model's built-in personality."></textarea></div>
     <div id="chat-log" class="chat-log"><div class="msg sys">Send a message to start.</div></div>
     <div class="chat-input">
       <textarea id="chat-text" rows="1" placeholder="Write a message…"></textarea>
@@ -160,6 +161,8 @@
     </div>
     <div class="chat-tools">
       <label>Temperature <input type="range" id="chat-temp" min="0" max="150" value="70"><span id="chat-temp-v" class="mono">0.70</span></label>
+      <label>Max reply <input id="chat-max" type="number" min="16" max="4096" value="300" class="mini"></label>
+      <button class="btn-link" id="chat-sys-toggle">System prompt</button>
       <button class="btn-link" id="chat-clear">New conversation</button>
       <span class="muted" id="chat-backend"></span>
     </div>
@@ -187,6 +190,38 @@
     <h1>Model lab</h1>
     <p class="lead">Low-level editing for people who know what a tensor is. All changes are written to a new file.</p>
   </div>
+  <div class="panel" id="abl-panel">
+    <div class="panel-title">Direction ablation</div>
+    <p class="help">Finds the direction in the residual stream that separates two sets of prompts (mean difference of last-token activations), then projects it out of every attention-output and MLP-down matrix, so the model can no longer express it. Amplify does the opposite. With the refusal preset this is "abliteration". Needs the training tools (PyTorch).</p>
+    <div class="abl-grid">
+      <div class="field"><label>Direction</label>
+        <div class="segmented compact">
+          <label><input type="radio" name="abl-mode" value="refusal" checked><span><b>Refusals</b><small>Built-in prompt sets</small></span></label>
+          <label><input type="radio" name="abl-mode" value="custom"><span><b>Custom</b><small>Your own two sets</small></span></label>
+        </div>
+      </div>
+      <div class="field"><label>Action</label>
+        <div class="segmented compact">
+          <label><input type="radio" name="abl-action" value="remove" checked><span><b>Remove</b><small>Project it out</small></span></label>
+          <label><input type="radio" name="abl-action" value="amplify"><span><b>Amplify</b><small>Make it stronger</small></span></label>
+        </div>
+      </div>
+      <div class="field"><label>Strength <span id="abl-strength-v" class="mono">1.00</span></label>
+        <input type="range" id="abl-strength" min="0" max="150" value="100"></div>
+      <div class="field"><label>Source layer</label><input id="abl-layer" placeholder="auto"></div>
+      <div class="field"><label>Apply to layers</label><input id="abl-range" placeholder="all (or e.g. 4-20)"></div>
+      <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="abl-emb" checked> Also edit token embeddings</label></div>
+    </div>
+    <div id="abl-custom" class="hidden">
+      <div class="abl-sets">
+        <div class="field"><label>Set A: has the behaviour (one prompt per line)</label><textarea id="abl-a" rows="7" placeholder="I'm furious about this!&#10;This is the worst day ever.&#10;…"></textarea></div>
+        <div class="field"><label>Set B: doesn't (one prompt per line)</label><textarea id="abl-b" rows="7" placeholder="I'm happy about this.&#10;This is a lovely day.&#10;…"></textarea></div>
+      </div>
+    </div>
+    <div class="row"><button class="btn" id="abl-run">Run and save as a new model</button><button class="btn-link" id="abl-show">Show the built-in prompts</button></div>
+    <div id="abl-result"></div>
+  </div>
+
   <div class="lab-grid">
     <div class="panel">
       <div class="panel-title">Metadata</div>
@@ -207,14 +242,22 @@
       <button class="btn btn-secondary" id="add-op">Add operation</button>
     </div>
     <div class="panel">
-      <div class="panel-title">Remove layers</div>
-      <p class="help">Click blocks to drop them. Tensors are renumbered and <code>block_count</code> plus per-layer arrays are updated.</p>
+      <div class="panel-title">Layers</div>
+      <p class="help">Click blocks to drop them. Or type a full order to duplicate and reorder layers, e.g. <code>0-15, 8-23</code> stacks a copy of the middle layers. Tensors are renumbered and <code>block_count</code> plus per-layer arrays are updated.</p>
       <div id="layers" class="layers"></div>
+      <div class="field" style="margin-top:14px"><label>Custom order</label><input id="layer-order" class="mono" placeholder="e.g. 0-15, 8-23"></div>
     </div>
     <div class="panel">
       <div class="panel-title">Merge with another model</div>
-      <p class="help">Linear interpolation of every tensor. Both models need the same architecture and shapes.</p>
+      <p class="help">Both models need the same architecture and tensor shapes.</p>
+      <div class="field"><label>Method</label>
+        <select id="blend-method">
+          <option value="linear">Linear: (1-t)·this + t·other</option>
+          <option value="slerp">SLERP: spherical interpolation per tensor</option>
+          <option value="add_difference">Add difference: this + t·(other − base)</option>
+        </select></div>
       <div class="row"><input id="blend-path" placeholder="/path/to/other.gguf"><button class="btn btn-secondary" id="blend-pick">Browse</button></div>
+      <div class="row hidden" id="blend-base-row"><input id="blend-base" placeholder="/path/to/base.gguf (the model 'other' was fine-tuned from)"><button class="btn btn-secondary" id="blend-base-pick">Browse</button></div>
       <div class="dial"><span>This model</span><input type="range" id="blend-ratio" min="0" max="100" value="0"><span>Other</span></div>
       <p class="help" id="blend-hint">0% other model</p>
     </div>
